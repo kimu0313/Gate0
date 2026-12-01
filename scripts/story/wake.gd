@@ -8,9 +8,11 @@ extends StoryScript
 ## (a knee, then your feet) and the corridors are yours to walk; nothing more happens yet.
 ##
 ## What you carry comes from the save (Game.finish_shift1 keeps it). The lift is dead (no power: its buttons only
-## beep) and stays open; the office's door is shut and locked from the corridor.
+## beep) and stays open; the office's door is shut and locked from the corridor. Its lights are on and red (user,
+## 2026-12-01: "관리실 불빛만 빨간색으로 해줘. 엘베 고장 이후에"): you see it through its big windows.
 
 const GREEN := Color(0.34, 0.92, 0.56)
+const OFFICE_RED := Color(1.0, 0.13, 0.08)   # every light in the office
 const GLOW_ENERGY := 0.32
 const GLOW_RANGE := 6.5
 const GLOW_FOG := 3.2               # how much of it shows in the fog
@@ -31,6 +33,7 @@ func setup() -> void:
 		t.set_zone_light(zn, false, true)
 	hall.zone.set_on(false, true)
 	_dark_corridors()
+	_red_office()
 	# what you carry (from the save; started with nothing — `--chapter wake`, or no save — the prologue's kit)
 	if Game.inventory.is_empty():
 		for id: String in ["radio", "flashlight", "guide", "camera"]:
@@ -112,6 +115,17 @@ func _open_doors() -> void:
 	lift.busy = true                                    # (it stays open: no idle close, no calls)
 	await lift._doors(0, true)
 	doors_open = true
+
+
+## The office's own lights on, every one of them red: its tube fittings (the "secoffice" zone, the tubes glowing red
+## too), the desk lamps and the CCTV room's glow. Its door stays locked.
+func _red_office() -> void:
+	var t := d.terminal
+	var z: LightZone = t.zones["secoffice"]
+	z.tint(OFFICE_RED)
+	t.set_zone_light("secoffice", true, true)
+	for l: Light3D in t.sec_root.find_children("*", "Light3D", true, false):
+		l.light_color = OFFICE_RED
 
 
 ## Every light out in the corridors; a faint green glow hanging in the air where the battens are (no fixture shows

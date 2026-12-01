@@ -1563,6 +1563,14 @@ func _wake() -> void:
 	if (t.lift.cars[0].lights[0] as OmniLight3D).light_color.g > 0.2 or hall.zone.is_on:
 		_end(1, "the car should still be red and the corridors dark")
 		return
+	var office: LightZone = t.zones["secoffice"]
+	var office_red := office.is_on and office.panel_mat.emission.r > 0.8 and office.panel_mat.emission.g < 0.3
+	for l: Light3D in office.lights + t.sec_root.find_children("*", "Light3D", true, false):
+		if l.light_color.g > 0.3:
+			office_red = false
+	if not office_red:
+		_end(1, "the office's lights should be on and red")
+		return
 	for id: String in ["radio", "flashlight", "guide", "camera"]:
 		if not Game.has_item(id):
 			_end(1, "lost '%s' between the prologue and waking (items %s)" % [id, Game.inventory])
@@ -1579,6 +1587,13 @@ func _wake() -> void:
 	_p.look_at_point(hall.to_global(ServiceHall.FAR + Vector3(0, 1.3, 0.5)), 0.3)
 	await _wait(0.6)
 	await _shot("63_lift_behind", 0.0)
+	if _shots != "":
+		# the office through its big west window from the W corridor, lit red (a look only: carried there)
+		var at := hall.to_global(Vector3(-24.35, 0.05, -21.4))
+		_p.teleport(Transform3D(Basis(Vector3.UP, -PI / 2), at))
+		_p.look_at_point(hall.to_global(Vector3(-18.0, 1.3, -19.7)), 0.2)
+		await _wait(1.0)
+		await _shot("64_office_window", 0.0)
 	if _mode == "loop":
 		_log("woke up in the lift; back to the main menu")
 		Game.go_menu()

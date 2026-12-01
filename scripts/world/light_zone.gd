@@ -147,6 +147,14 @@ func set_powered(on: bool) -> void:
 	powered = on
 
 
+## Recolours the whole zone (a story's mood, e.g. Wake's red office): every light it owns and its panels' glow take
+## `color`; their energies are left as they are.
+func tint(color: Color) -> void:
+	panel_mat.emission = color
+	for l in lights:
+		l.light_color = color
+
+
 func set_pattern(enabled: bool) -> void:
 	mode = "pattern" if enabled else "steady"
 	_t = 0.0

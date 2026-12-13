@@ -94,8 +94,10 @@ func _ready() -> void:
 			# tested in the mesh's own space: a turned mesh's world box (the crashed airliner's) covers far more than it
 			var to_local := mi.global_transform.affine_inverse()
 			var local_inner := mi.get_aabb().grow(-0.03 / maxf(mi.global_transform.basis.get_scale().x, 0.001))
+			if local_inner.size.x <= 0.0 or local_inner.size.y <= 0.0 or local_inner.size.z <= 0.0:
+				continue      # (thin in its own space: turned so its world box looked thick)
 			for p: Vector3 in corners:
-				if inner.has_point(p) and local_inner.has_point(to_local * p):
+				if inner.has_point(p) and local_inner.has_point(to_local * p) and _touches(mi, to_local, corners):
 					clipped += 1
 					print("LABEL CLIP  %s  into %s  at %s" % [l.text.replace("\n", " / ").left(40), _name(mi), str(p.snapped(Vector3.ONE * 0.01))])
 					break
@@ -111,3 +113,43 @@ func _major(v: Vector3) -> int:
 func _name(mi: MeshInstance3D) -> String:
 	var size := mi.get_aabb().size
 	return "%s(%s)" % [mi.get_parent().name if mi.get_parent() else mi.name, str(size.snapped(Vector3.ONE * 0.01))]
+
+
+## Whether the mesh's own triangles come into the text's box (its bounding box only says where they might): a long
+## swept mesh (a conveyor that climbs the length of the hall) has a box that takes in half a wall it never touches.
+func _touches(mi: MeshInstance3D, to_local: Transform3D, corners: Array) -> bool:
+	if mi.mesh == null or mi.mesh is PrimitiveMesh:
+		return true          # (a box is its own bounding box: text inside it is inside it)
+	var box := AABB(to_local * (corners[0] as Vector3), Vector3.ZERO)
+	for p: Vector3 in corners:
+		box = box.expand(to_local * p)
+	box = box.grow(0.01)
+	var faces := mi.mesh.get_faces()
+	if faces.size() > 600000:
+		return true          # (too big to walk: keep the box's verdict)
+	var lo := box.position
+	var hi := box.end
+	var edges: Array = []
+	for i in 8:
+		var a := Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z)
+		for bit in [1, 2, 4]:
+			if not (i & bit):
+				var j: int = i | bit
+				edges.append([a, Vector3(hi.x if j & 1 else lo.x, hi.y if j & 2 else lo.y, hi.z if j & 4 else lo.z)])
+	var i := 0
+	while i + 2 < faces.size():
+		var t0 := faces[i]
+		var t1 := faces[i + 1]
+		var t2 := faces[i + 2]
+		i += 3
+		var tb := AABB(t0, Vector3.ZERO).expand(t1).expand(t2)
+		if not tb.intersects(box):
+			continue
+		if box.has_point(t0) or box.has_point(t1) or box.has_point(t2):
+			return true
+		if box.intersects_segment(t0, t1) or box.intersects_segment(t1, t2) or box.intersects_segment(t2, t0):
+			return true
+		for e: Array in edges:
+			if Geometry3D.segment_intersects_triangle(e[0], e[1], t0, t1, t2) != null:
+				return true
+	return false

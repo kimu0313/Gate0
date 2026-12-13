@@ -1,10 +1,9 @@
 extends Node3D
-## Root of a playable part of the story (Game.chapter): builds the terminal, the boarding-bridge connector the
-## prologue ends in, the player, the UI and the story director, then runs the part.
+## Root of a playable part of the story (Game.chapter): builds the terminal (the office and the corridors round it),
+## the player, the UI and the story director, then runs the part.
 
 var atmosphere: Atmosphere
 var terminal: Terminal
-var bridge: JetBridge
 var player: Player
 var ui: GameUI
 var director: StoryDirector
@@ -18,31 +17,26 @@ func _ready() -> void:
 	terminal.name = "Terminal"
 	add_child(terminal)
 	terminal.build()
-	bridge = JetBridge.new()
-	bridge.name = "JetBridge"
-	add_child(bridge)
-	bridge.build()
 	player = Player.new()
 	player.name = "Player"
 	player.terminal = terminal
 	add_child(player)
-	player.teleport(terminal.spawns.hall)
+	player.teleport(terminal.spawns.office)
 	ui = GameUI.new()
 	add_child(ui)
 	director = StoryDirector.new()
 	add_child(director)
 	director.setup(self)
 	ui.bind(player, director)
-	for tool in [["--tour", "tour"], ["--level-shots", "level_shots"], ["--audio-walk", "audio_walk"],
-			["--shutter-clip", "shutter_clip"], ["--level-plan", "level_plan"], ["--warped-shots", "warped_shots"],
-			["--lounge", "lounge_walk"], ["--airhall", "lounge_walk"], ["--cabinway", "lounge_walk"], ["--office", "lounge_walk"], ["--maze", "lounge_walk"],
-			["--office-plan", "office_plan"], ["--guide-shots", "guide_shots"]]:
+	for tool in [["--level-shots", "level_shots"], ["--level-plan", "level_plan"],
+			["--office", "lounge_walk"], ["--maze", "lounge_walk"], ["--b1", "lounge_walk"], ["--arrivals", "lounge_walk"],
+			["--office-plan", "office_plan"], ["--b1-plan", "b1_plan"], ["--guide-shots", "guide_shots"], ["--bake-level", "level_bake"]]:
 		if OS.get_cmdline_user_args().has(tool[0]):
 			_debug_tool(tool[1], true)
 			return
-	for tool in [["--xray-sheet", "xray_sheet"], ["--fids-sheet", "fids_sheet"], ["--zfight-audit", "zfight_audit"],
+	for tool in [["--zfight-audit", "zfight_audit"],
 			["--label-audit", "label_audit"], ["--reach-audit", "reach_audit"], ["--storytest", "story_test"],
-			["--escalator-test", "escalator_test"], ["--lift-test", "lift_test"]]:
+			["--lift-test", "lift_test"]]:
 		if OS.get_cmdline_user_args().has(tool[0]):
 			_debug_tool(tool[1], false)
 			return

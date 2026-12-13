@@ -1,4 +1,7 @@
 class_name Escalator
+## (Brought back 2026-12-12 from the removed lounge for the airport's arrivals floors, ArrivalHall: its materials are
+## set by the builder (Escalator.mats; the old CarouselMesh ones went with the lounge), and the out-of-service belt at
+## the foot is gone — `belt` is kept in the signature and ignored.)
 ## Stopped escalator up to a mezzanine, built in code like a real unit: one continuous side profile (bottom landing →
 ## fillet → 30° incline → fillet → top landing) along which the truss body, glass balustrades and black handrails are
 ## swept, grooved aluminium steps (MultiMesh) that flatten out at the landings, floor and comb plates at both ends.
@@ -28,6 +31,22 @@ const NEWEL := 0.3           # handrail turnaround radius
 var _st: Array = []          # [s, Vector2 point, Vector2 tangent]
 static var _groove: ImageTexture
 static var _lamp_mats: Array = []
+## The materials the units are built in: "steel" (cladding, skirts, clamps), "steel_top" (decks, plates), "kick"
+## (the channel), "seam" (cladding joints), "clad" (the outer sides and underside; "steel" when missing). Set by the builder before build(); missing ones fall back to plain ones.
+static var mats := {}
+
+
+static func _mat(key: String) -> Material:
+	if mats.has(key):
+		return mats[key]
+	match key:
+		"steel_top":
+			return Mats.std(Color(0.5, 0.51, 0.52), 0.35, 0.6)
+		"kick":
+			return Mats.std(Color(0.05, 0.05, 0.055), 0.5)
+		"seam":
+			return Mats.std(Color(0.1, 0.1, 0.1), 0.6)
+	return Mats.std(Color(0.55, 0.56, 0.57), 0.3, 0.7)
 
 
 ## `up`: which way it runs (its lamps). `belt`: 0 = none, else the out-of-service belt at its foot, its clutter on
@@ -52,9 +71,10 @@ func _make(parent: Node3D, foot: Vector3, top_y: float, up: bool, belt_side: flo
 	root.position = Vector3(0, 0, zc)
 	_path(foot_x, top_y)
 	var s_end: float = _st[_st.size() - 1][0]
-	var steel := CarouselMesh.mat("steel")
-	var deck := CarouselMesh.mat("steel_top")
-	var dark := CarouselMesh.mat("kick")
+	var steel: Material = _mat("steel")
+	var deck: Material = _mat("steel_top")
+	var dark: Material = _mat("kick")
+	var clad: Material = mats.get("clad", steel)      # the outer sides and underside (a builder may strip it to the truss)
 	# truss body: outer cladding, deck, skirts, channel floor and underside, ending under the handrail newels and
 	# capped there; cladding panel joints every 1.2 m
 	var s_h0 := LAND_BOTTOM - 1.1
@@ -63,14 +83,14 @@ func _make(parent: Node3D, foot: Vector3, top_y: float, up: bool, belt_side: flo
 	var b1 := s_h1 + NEWEL + 0.02
 	var body := [Vector2(TRUSS, -OUTER), Vector2(DECK, -OUTER), Vector2(DECK, -SKIRT), Vector2(CHANNEL, -SKIRT),
 		Vector2(CHANNEL, SKIRT), Vector2(DECK, SKIRT), Vector2(DECK, OUTER), Vector2(TRUSS, OUTER)]
-	_add(root, _sweep(body, [steel, deck, steel, dark, steel, deck, steel, steel], b0, b1, true))
+	_add(root, _sweep(body, [clad, deck, steel, dark, steel, deck, clad, clad], b0, b1, true))
 	# direction lamps on the deck ends (both sides): get on where it carries you away
 	for k in 2:
 		var A: Array = _at(b0 if k == 0 else b1)
 		var face := -1.0 if k == 0 else 1.0                  # the bottom end faces back (-X), the top one on (+X)
 		for side in [-1.0, 1.0]:
 			_lamp(root, Vector3((A[1] as Vector2).x + face * 0.003, (A[1] as Vector2).y + 0.16, side * (SKIRT + OUTER) * 0.5), face, (k == 0) == up)
-	var seam := CarouselMesh.mat("seam")
+	var seam: Material = _mat("seam")
 	var sj := b0 + 1.2
 	while sj < b1 - 0.6:
 		for side in [-1.0, 1.0]:
@@ -128,34 +148,6 @@ func _make(parent: Node3D, foot: Vector3, top_y: float, up: bool, belt_side: flo
 	var x_newel: float = (_at(s_h1)[1] as Vector2).x
 	for side in [-1.0, 1.0]:
 		Geo.blocker(parent, Vector3((top.x - 1.0 + x_newel) * 0.5, top.y + 0.6, zc + side * (GLASS_Z + 0.05)), Vector3(x_newel - top.x + 1.0, 1.2, 0.1))
-	if belt_side == 0.0:
-		return
-	# out of service — but the belt across the foot is down: one post still standing, the other knocked over with the
-	# belt slack on the floor, the sign stand pushed aside
-	var bs := belt_side
-	var post_a := Vector3(foot_x - 3.0, 0, zc - 1.0 * bs)
-	LevelKit.stanchions(parent, [post_a])
-	var fallen := Node3D.new()
-	parent.add_child(fallen)
-	fallen.position = Vector3(foot_x - 3.4, 0.05, zc + 0.9 * bs)
-	fallen.rotation = Vector3(0, 0.6 * bs, PI / 2)
-	if TripoProps.exists("security", "SEC_Stanchion"):
-		TripoProps.spawn(fallen, "security", "SEC_Stanchion", Vector3(0, -0.05, 0))
-	else:
-		Geo.cyl(fallen, Vector3(0, 0.5, 0), 0.035, 1.0, Mats.get_mat("metal"))
-	var belt := Mats.std(Color(0.08, 0.14, 0.38), 0.6)
-	var hook := post_a + Vector3(0, 0.9, 0)
-	var slack := Vector3(foot_x - 3.15, 0.012, zc + 0.1 * bs)
-	var droop := Geo.box(parent, (hook + slack) * 0.5, Vector3(0.012, 0.05, hook.distance_to(slack)), belt, false)
-	droop.look_at_from_position(droop.position, slack, Vector3.UP)
-	Geo.box(parent, Vector3(foot_x - 3.3, 0.012, zc + 0.5 * bs), Vector3(0.05, 0.006, 0.8), belt, false, 0.5 * bs)
-	var stand := Node3D.new()
-	parent.add_child(stand)
-	stand.position = Vector3(foot_x - 3.7, 0, zc - 1.9 * bs)
-	stand.rotation.y = 0.5 * bs
-	var plate := LevelKit.sign_body(stand, Vector3(0, 1.25, 0), -90.0, Vector2(0.9, 0.6))
-	LevelKit.decal(plate, "sign_escalator_oos", Vector3(0, 0, plate.get_meta("face_z") + 0.003), 0.0, Vector2(0.87, 0.58))
-	Geo.box(stand, Vector3(0, 0.5, 0), Vector3(0.05, 1.0, 0.05), Mats.get_mat("steel_frame"), false)
 
 
 ## The step line in the side plane (x, y): flat, fillet, incline, fillet, flat, sampled densely with arc length.

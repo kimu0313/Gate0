@@ -6,7 +6,7 @@ extends Control
 
 signal closed
 
-const TEAM := [["제작", "RevStudio"], ["기획 · 원안", "김훈철 외"]]
+const TEAM := [["제작", "RevStudio"], ["기획 · 원안", "김희재 외"]]
 const FONTS := [
 	["나눔명조 · 나눔손글씨 펜", "Copyright (c) 2010, NHN Corporation"],
 	["Noto Sans KR", "Copyright 2014-2021 Adobe, with Reserved Font Name 'Source'"],
@@ -45,16 +45,15 @@ func _ready() -> void:
 	var top := Control.new()
 	top.custom_minimum_size = Vector2(0, 300)
 	v.add_child(top)
-	var board := FlapBoard.new()
-	board.font_size = 96
-	board.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(board)
-	board.show_text("GATE 0", 0.1)
+	var logo := TitleLogo.new()           # the title's serif GATE 0 (it was a split-flap board before the 2026-12-11 restyle)
+	logo.font_size = 84
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(logo)
 	_center(v, UiKit.caption("SEOHAE INT'L AIRPORT · CREDITS", UiKit.TEXT_MUTE, 18))
 	_gap(v, 40)
 	for t in TEAM:
-		_center(v, UiKit.caption(t[0], UiKit.SIGNAL_TEXT, 18))
-		_center(v, UiKit.label(t[1], 30, UiKit.TEXT, "sans", 700))
+		_center(v, UiKit.caption(t[0], UiKit.TEXT_MUTE, 16))
+		_center(v, UiKit.label(t[1], 30, UiKit.TEXT, "serif", 400))
 		_gap(v, 12)
 	_gap(v, 40)
 	_heading(v, "FONTS · 글꼴")
@@ -111,11 +110,11 @@ func _gap(parent: Control, h: float) -> void:
 
 func _heading(parent: Control, text: String) -> void:
 	var line := ColorRect.new()
-	line.color = UiKit.SIGNAL
-	line.custom_minimum_size = Vector2(80, 3)
+	line.color = Color(UiKit.TEXT, 0.35)
+	line.custom_minimum_size = Vector2(80, 1)
 	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	parent.add_child(line)
-	_center(parent, UiKit.caption(text, UiKit.SIGNAL_TEXT, 20))
+	_center(parent, UiKit.caption(text, UiKit.TEXT_DIM, 18))
 
 
 ## Notice text in a quiet, monospaced block (already-escaped BBCode when `bbcode`).

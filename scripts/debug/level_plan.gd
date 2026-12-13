@@ -1,6 +1,7 @@
 extends Node
 ## Debug: `-- --level-plan <png> [--plan-rect x0,z0,x1,z1] [--plan-cut y] [--plan-bright]` on a level or game scene: an orthographic
-## top-down plan (everything above the cut height hidden, so ceilings drop out and walls read as their tops) for the
+## top-down plan (everything above the cut height hidden, so ceilings drop out and walls read as their tops; with
+## `--plan-clip` the camera's near plane sits on the cut, so batched meshes and MultiMeshes that reach over it are cut too) for the
 ## level design log, plus a three-quarter overview next to it (<png>_overview.png). Quits when done.
 
 var level: Node3D
@@ -37,6 +38,8 @@ func _ready() -> void:
 	cam.near = 1.0
 	cam.far = 80.0
 	cam.position = Vector3((r[0] + r[2]) * 0.5, cut + 37.6, (r[1] + r[3]) * 0.5)    # over the cut (places far below too)
+	if args.has("--plan-clip"):
+		cam.position.y = cut + cam.near
 	cam.rotation = Vector3(-PI / 2, 0, 0)     # looking down, north (-Z) at the top of the image
 	cam.make_current()
 	await get_tree().create_timer(1.0).timeout

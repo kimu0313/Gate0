@@ -37,6 +37,13 @@ var _sub_band: PanelContainer
 var _sub_grad: Gradient
 var _sub_time := 0.0
 var _sub_fade: Tween            # fade-out of the last line; a new line cancels it
+
+# what you say back on the radio: a short list of replies (choice_show), picked with the number keys
+signal choice_made(index: int)
+var _choice_root: VBoxContainer
+var _choice_rows: Array = []       # [{panel, key, text}]
+var _choice_options: Array = []
+var _choice_live := false          # open and waiting for a key
 var _key_caps: Array = []      # [[keycap PanelContainer, action]] relabelled when keys are rebound
 # reticle, prompt, observation
 var _reticle: Control
@@ -66,9 +73,16 @@ var _flash_hint: Control         # the [F] 손전등 key hint (hidden while you 
 
 ## Names and icons of the things you can carry (Game.inventory).
 const ITEMS := {"key_gate": ["열쇠", "key"], "keycard": ["키 카드", "card"], "radio": ["무전기", "radio"], "flashlight": ["플래시 라이트", "lamp"], "guide": ["지침서", "records"], "boarding_pass": ["탑승권", "card"],
-	"id_card": ["신원 카드", "card"], "bag_tag": ["수하물표", "card"], "camera": ["카메라", "camera"]}
+	"id_card": ["신원 카드", "card"], "bag_tag": ["수하물표", "card"], "camera": ["카메라", "camera"],
+	"odd_tag": ["미등록 수하물 태그", "card"], "move_log": ["실종 사고 기록", "records"], "old_camera": ["이전 근무자의 카메라", "camera"],
+	"scanner": ["바코드 스캐너", "scanner"], "tag_bundle": ["엉킨 태그 묶음", "records"], "mop": ["대걸레", "mop"], "file": ["지침서 파일", "records"], "hammer": ["비상 망치", "hammer"]}
+## Carried inside another (no tile of their own while you have that one): the guidelines go in the file.
+const INSIDE := {"guide": "file"}
+## The quiet HUD (2026-12-11, B · 정적): bone-white text straight over the scene, no panels, a soft dark shadow under
+## every line so it reads on light walls.
+const HUD_INK := Color("f2efe8")
 ## The key that uses a carried thing, shown on its tile.
-const ITEM_KEYS := {"guide": "tablet", "flashlight": "flashlight", "camera": "camera"}
+const ITEM_KEYS := {"file": "tablet", "guide": "tablet", "flashlight": "flashlight", "camera": "camera"}
 
 
 func _ready() -> void:
@@ -80,6 +94,7 @@ func _ready() -> void:
 	_build_objective(root)
 	_build_notes(root)
 	_build_subtitles(root)
+	_build_choice(root)
 	_build_reticle(root)
 	_build_warning(root)
 	_build_controls(root)
@@ -88,6 +103,7 @@ func _ready() -> void:
 	_viewfinder = Viewfinder.new()
 	_viewfinder.visible = false
 	root.add_child(_viewfinder)
+	root.move_child(_viewfinder, 0)    # under the rest of the HUD: the static runs over the scene, subtitles stay readable
 	_shot_flash = ColorRect.new()
 	_shot_flash.color = Color(1, 1, 1, 0)
 	_shot_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,44 +120,51 @@ func _build_items(root: Control) -> void:
 	_items.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_items.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_items.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_items.offset_right = -44
+	_items.offset_right = -60
 	_items.offset_bottom = -40
 	_items.alignment = BoxContainer.ALIGNMENT_END
-	_items.add_theme_constant_override("separation", 10)
+	_items.add_theme_constant_override("separation", 34)
 	_items.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_items)
 	refresh_items()
 
 
-## One sign tile per carried item; a new one flashes in.
+## One quiet entry per carried item (an outline icon, its name, the key that uses it in small letters; no tile since
+## 2026-12-11); a new one fades in.
 func refresh_items() -> void:
 	var had := _items.get_child_count()
 	for c in _items.get_children():
 		c.queue_free()
 	var i := 0
 	for id in Game.inventory:
+		if INSIDE.has(id) and Game.has_item(INSIDE[id]):
+			continue
 		var it: Array = ITEMS.get(id, [id, "dot"])
 		var tile := PanelContainer.new()
-		tile.add_theme_stylebox_override("panel", UiKit.boxm(UiKit.SHADE, Vector4(12, 8, 16, 8)))
+		tile.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(h)
-		var ic := UiIcon.make(it[1], 26, UiKit.SIGNAL_TEXT)
+		var ic := UiIcon.make(it[1], 24, Color(HUD_INK, 0.78))
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(ic)
-		h.add_child(UiKit.label(it[0], 20, UiKit.TEXT, "sans", 700))
+		var name_l := UiKit.label(it[0], 20, Color(HUD_INK, 0.78), "sans", 400)
+		_soft_shadow(name_l)
+		name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		h.add_child(name_l)
 		# the key that uses it, on its tile (user: "지침서를 얻으면 tab을 눌러 열 수 있고, 플래시를 얻으면 f를 눌러 킬 수
 		# 있어. 이것도 ui로 안내해줘")
 		if ITEM_KEYS.has(id):
-			var cap := UiKit.keycap(Game.key_label(ITEM_KEYS[id]), UiKit.MIN_TEXT, false)
+			var cap := UiKit.label(Game.key_label(ITEM_KEYS[id]), UiKit.MIN_TEXT, Color(HUD_INK, 0.6), "sans", 500)
+			_soft_shadow(cap)
 			cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(cap)
 		_items.add_child(tile)
 		if i >= had:
-			tile.modulate = Color(2.0, 2.0, 2.0, 0.0)
-			tile.create_tween().tween_property(tile, "modulate", Color.WHITE, 0.5).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+			tile.modulate = Color(1, 1, 1, 0)
+			tile.create_tween().tween_property(tile, "modulate", Color.WHITE, 0.8)
 		i += 1
 
 
@@ -150,7 +173,7 @@ func refresh_items() -> void:
 # =========================================================================================
 func _build_objective(root: Control) -> void:
 	_obj_root = VBoxContainer.new()
-	_obj_root.position = Vector2(44, 44)
+	_obj_root.position = Vector2(64, 50)
 	_obj_root.add_theme_constant_override("separation", 0)
 	_obj_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_obj_root)
@@ -237,18 +260,19 @@ func _build_tasks() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_obj_root.add_child(gap)
 	_task_box = PanelContainer.new()
-	_task_box.add_theme_stylebox_override("panel", UiKit.boxm(Color(0.035, 0.043, 0.055, 0.7), Vector4(16, 12, 20, 12)))
+	_task_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())     # no panel: lines over the scene
 	_task_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_task_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_obj_root.add_child(_task_box)
 	_task_list = VBoxContainer.new()
-	_task_list.add_theme_constant_override("separation", 10)
+	_task_list.add_theme_constant_override("separation", 12)
 	_task_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_task_box.add_child(_task_list)
 	_task_box.visible = false
 
 
-## Adds `text` to the to-do list (the panel fades in if it was empty).
+## Adds `text` to the to-do list (the list fades in if it was empty). A short dash in front of each line; a part in
+## [b] … [/b] shows brighter and a little heavier (the quiet look of 2026-12-11 — it was yellow before).
 func task_show(text: String) -> void:
 	if _task_find(text) >= 0:
 		return
@@ -257,30 +281,24 @@ func task_show(text: String) -> void:
 			_tasks.erase(t2)
 			(t2.row as Node).queue_free()
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 16)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_task_list.add_child(row)
-	var tick := PanelContainer.new()
-	tick.custom_minimum_size = Vector2(24, 24)
-	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tick.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UiKit.TEXT, 3, 2, 0))
-	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(tick)
-	var cc := CenterContainer.new()
-	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tick.add_child(cc)
-	var icon := UiIcon.make("check", 20, UiKit.INK_0)
-	icon.visible = false
-	cc.add_child(icon)
-	# a part in [b] … [/b] shows yellow (user: "각 사물함, 책상위, 자료실 단어를 노란색으로 강조해줘")
-	var label := UiKit.rich(text, 20, UiKit.TEXT, "sans")
-	label.add_theme_font_override("normal_font", UiKit.font("sans", 700))
+	var dash := ColorRect.new()
+	dash.color = Color(HUD_INK, 0.7)
+	dash.custom_minimum_size = Vector2(21, 1.5)
+	dash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(dash)
+	var label := UiKit.rich(text, 24, Color(HUD_INK, 0.88), "sans")
+	label.add_theme_font_override("bold_font", UiKit.font("sans", 600))
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.text = label.text.replace("[b]", "[color=#ffc21a]").replace("[/b]", "[/color]")
+	label.text = label.text.replace("[b]", "[b][color=#fbf9f4]").replace("[/b]", "[/color][/b]")
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_soft_shadow(label)
 	row.add_child(label)
-	_tasks.append({"key": text, "row": row, "tick": tick, "icon": icon, "text": label, "done": false})
+	_tasks.append({"key": text, "row": row, "tick": dash, "icon": null, "text": label, "done": false})
 	if not _task_box.visible or (_task_tw and _task_tw.is_valid()):
 		if _task_tw and _task_tw.is_valid():
 			_task_tw.kill()
@@ -288,13 +306,13 @@ func task_show(text: String) -> void:
 			_task_box.modulate.a = 0.0
 		_task_box.visible = true
 		_task_tw = _task_box.create_tween()
-		_task_tw.tween_property(_task_box, "modulate:a", 1.0, 0.5)
+		_task_tw.tween_property(_task_box, "modulate:a", 1.0, 0.8)
 	else:
 		row.modulate.a = 0.0
-		row.create_tween().tween_property(row, "modulate:a", 1.0, 0.5)
+		row.create_tween().tween_property(row, "modulate:a", 1.0, 0.8)
 
 
-## `text` is done: its box fills and ticks, the line dims, and a moment later it goes (with the panel, if it was the
+## `text` is done: the line is struck through and dims, and a moment later it goes (with the list, if it was the
 ## last one).
 func task_done(text: String) -> void:
 	var i := _task_find(text)
@@ -302,14 +320,11 @@ func task_done(text: String) -> void:
 		return
 	var task: Dictionary = _tasks[i]
 	task.done = true
-	(task.tick as PanelContainer).add_theme_stylebox_override("panel", UiKit.box(UiKit.CLEAR, UiKit.CLEAR, 3, 2, 0))
-	var icon: UiIcon = task.icon
-	icon.visible = true
-	icon.scale = Vector2(0.4, 0.4)
-	icon.pivot_offset = Vector2(10, 10)
-	icon.create_tween().tween_property(icon, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	(task.text as Control).modulate = Color(1, 1, 1, 0.5)         # the line dims, its yellow word with it
-	Snd.play("ui_notify", -8.0, 1.2)
+	var label: RichTextLabel = task.text
+	label.text = "[s]%s[/s]" % label.text
+	(task.tick as ColorRect).color = Color(HUD_INK, 0.45)
+	label.create_tween().tween_property(label, "modulate", Color(1, 1, 1, 0.62), 0.4)
+	Snd.play("ui_notify", -12.0, 1.1)
 	var row: HBoxContainer = task.row
 	var tw := row.create_tween()
 	tw.tween_interval(1.75)
@@ -445,9 +460,9 @@ func _accent_text() -> Color:
 func _build_notes(root: Control) -> void:
 	_notes_root = Control.new()
 	_notes_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_notes_root.offset_left = -644
-	_notes_root.offset_right = -44
-	_notes_root.offset_top = 44
+	_notes_root.offset_left = -666
+	_notes_root.offset_right = -66
+	_notes_root.offset_top = 56
 	_notes_root.offset_bottom = 700
 	_notes_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_notes_root.clip_contents = false
@@ -462,7 +477,7 @@ func _build_subtitles(root: Control) -> void:
 	_sub_root.offset_top = -310
 	_sub_root.offset_bottom = -156
 	_sub_root.alignment = BoxContainer.ALIGNMENT_END
-	_sub_root.add_theme_constant_override("separation", 10)
+	_sub_root.add_theme_constant_override("separation", 6)
 	_sub_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_sub_root)
 	_sub_chip_slot = HBoxContainer.new()
@@ -472,7 +487,7 @@ func _build_subtitles(root: Control) -> void:
 	_sub_band = PanelContainer.new()
 	var band := StyleBoxTexture.new()
 	_sub_grad = Gradient.new()
-	_sub_grad.offsets = PackedFloat32Array([0.0, 0.14, 0.86, 1.0])
+	_sub_grad.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
 	_set_sub_bg(0.62)
 	var gt := GradientTexture2D.new()
 	gt.gradient = _sub_grad
@@ -487,18 +502,18 @@ func _build_subtitles(root: Control) -> void:
 	_sub_band.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_sub_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sub_root.add_child(_sub_band)
-	_sub_text = UiKit.label("", 27, Color(0.97, 0.97, 0.97))
+	_sub_text = UiKit.label("", 30, Color("f4f1ea"))
 	_sub_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sub_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_text.custom_minimum_size = Vector2(1080, 0)
-	_sub_text.add_theme_constant_override("outline_size", 6)
-	_sub_text.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	_soft_shadow(_sub_text)
 	_sub_text.add_theme_constant_override("line_spacing", 4)
 	_sub_band.add_child(_sub_text)
 	_sub_root.visible = false
 
 
 func _set_sub_bg(a: float) -> void:
+	a *= 0.55        # the quiet look: a soft wash behind the line rather than a band (Settings › 자막 배경 still scales it)
 	_sub_grad.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, a), Color(0, 0, 0, a), Color(0, 0, 0, 0)])
 
 
@@ -529,17 +544,19 @@ func _build_reticle(root: Control) -> void:
 	_prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_prompt_row)
 	_prompt_box = PanelContainer.new()
-	_prompt_box.add_theme_stylebox_override("panel", UiKit.boxm(Color(0.035, 0.043, 0.055, 0.72), Vector4(6, 6, 16, 6)))
+	_prompt_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())     # no plate: the key ring and the words
 	_prompt_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_row.add_child(_prompt_box)
 	var ph := HBoxContainer.new()
 	ph.add_theme_constant_override("separation", 12)
 	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_box.add_child(ph)
-	var use_cap := UiKit.keycap("E", 19)
+	var use_cap := UiKit.keycap("E", 21)
+	use_cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_key_caps.append([use_cap, "interact"])
 	ph.add_child(use_cap)
-	_prompt_text = UiKit.label("", 21, UiKit.TEXT, "sans", 700)
+	_prompt_text = UiKit.label("", 25, Color(HUD_INK, 0.94), "sans", 400)
+	_soft_shadow(_prompt_text)
 	_prompt_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ph.add_child(_prompt_text)
 	_prompt_row.modulate.a = 0.0
@@ -548,7 +565,7 @@ func _build_reticle(root: Control) -> void:
 ## Control guide (bottom left): a sign panel with a keyboard tile, a WASD cluster and grouped keys.
 func _build_controls(root: Control) -> void:
 	_keys = PanelContainer.new()
-	_keys.add_theme_stylebox_override("panel", UiKit.boxm(Color(0.035, 0.043, 0.055, 0.8), Vector4.ZERO))
+	_keys.add_theme_stylebox_override("panel", StyleBoxEmpty.new())        # no plate (2026-12-11)
 	_keys.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_keys.offset_left = 44
@@ -563,6 +580,7 @@ func _build_controls(root: Control) -> void:
 	_keys_tile = PanelContainer.new()
 	_keys_tile.custom_minimum_size = Vector2(58, 0)
 	_keys_tile.add_theme_stylebox_override("panel", UiKit.box(UiKit.SIGNAL, Color(0, 0, 0, 0), 0, 0, 0))
+	_keys_tile.visible = false
 	h.add_child(_keys_tile)
 	var cc := CenterContainer.new()
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -578,7 +596,7 @@ func _build_controls(root: Control) -> void:
 	v.add_theme_constant_override("separation", 8)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(v)
-	_keys_caption = UiKit.caption("CONTROLS · 조작 안내", UiKit.SIGNAL_TEXT)
+	_keys_caption = UiKit.caption("CONTROLS · 조작 안내", UiKit.TEXT_MUTE)
 	v.add_child(_keys_caption)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -690,7 +708,7 @@ func _process(delta: float) -> void:
 	_obj_dist.visible = showing
 	if showing:
 		_obj_dist.text = "◆ %d m" % roundi(player.camera.global_position.distance_to(marker_pos))
-	var top := 44.0 + (_obj_head.size.y + 14.0 if _obj_head.visible and _obj_head.modulate.a > 0.1 else 0.0)
+	var top := 56.0 + (_obj_head.size.y + 14.0 if _obj_head.visible and _obj_head.modulate.a > 0.1 else 0.0)
 	_notes_root.offset_top = lerpf(_notes_root.offset_top, top, 1.0 - exp(-delta * 10.0))
 	_notes_root.offset_bottom = _notes_root.offset_top + 656.0
 
@@ -876,50 +894,35 @@ func flash_warning(text: String, seconds := 0.6) -> void:
 	_warn_t = maxf(_warn_t, seconds)
 
 
-## Rule-warning sign: an opaque plate (readable over any lighting) with a red hazard tile. Only the
-## frame pulses — the text itself stays steady and high-contrast.
+## Rule warning: the words in pale red over the scene between two red hairlines that pulse, a small spaced caption
+## above (no plate or hazard tile since the 2026-12-11 restyle). Only the lines pulse; the text stays steady.
 func _draw_warning() -> void:
 	if _warn_t <= 0.0 or _warn_text == "":
 		return
 	var w := _warn.size.x
 	var h := _warn.size.y
-	var a := clampf(_warn_t * 4.0, 0.0, 1.0)
-	var open := ease(clampf(_warn_age / 0.2, 0.0, 1.0), 0.3)
+	var a := clampf(_warn_t * 4.0, 0.0, 1.0) * ease(clampf(_warn_age / 0.25, 0.0, 1.0), 0.4)
 	var t := Time.get_ticks_msec() / 1000.0
-	var pulse := 1.0 if Game.settings.reduce_motion else 0.6 + 0.4 * absf(sin(t * 6.0))
-	var f := UiKit.font("sans", 900)
-	var fc := UiKit.font("display", 700)
-	var fs := 34
+	var pulse := 1.0 if Game.settings.reduce_motion else 0.55 + 0.45 * absf(sin(t * 5.0))
+	var f := UiKit.font("sans", 500)
+	var fs := 32
 	var tw := f.get_string_size(_warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var tile := h
-	var pw := (tile + 28.0 + tw + 34.0) * open
-	var x0 := (w - pw) * 0.5
-	var plate := Rect2(x0, 0, pw, h)
-	# soft drop shadow (stacked, fading rects) + plate
-	for i in range(8, 0, -1):
-		_warn.draw_rect(plate.grow(i * 2.0).grow_individual(0, -i * 0.5, 0, i * 1.0), Color(0, 0, 0, 0.055 * a))
-	_warn.draw_rect(plate, Color(0.06, 0.03, 0.03, 0.94 * a))
-	if open < 0.98:
-		return
-	# hazard tile
-	var tr := Rect2(x0, 0, tile, h)
-	_warn.draw_rect(tr, Color(UiKit.ALERT, a))
-	var c := tr.get_center() + Vector2(0, 2)
-	var ink := Color(UiKit.INK_0, a)
-	_warn.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -20), c + Vector2(22, 17), c + Vector2(-22, 17)]), ink)
-	_warn.draw_line(c + Vector2(0, -7), c + Vector2(0, 6), Color(UiKit.ALERT, a), 4.0)
-	_warn.draw_line(c + Vector2(0, 10), c + Vector2(0, 13), Color(UiKit.ALERT, a), 4.0)
-	# pulsing frame (not the text)
-	var fr := Color(UiKit.ALERT, a * pulse)
-	_warn.draw_rect(Rect2(x0 + tile, 0, pw - tile, 3), fr)
-	_warn.draw_rect(Rect2(x0 + tile, h - 3, pw - tile, 3), fr)
-	_warn.draw_rect(Rect2(x0 + pw - 3, 0, 3, h), fr)
-	# caption + message
-	var tx := x0 + tile + 28.0
-	_warn.draw_string(fc, Vector2(tx, 25), UiKit.t("WARNING · 수칙 경고"), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.MIN_TEXT, Color(UiKit.ALERT.lightened(0.25), a))
-	var base := h * 0.5 + 12.0 + (f.get_ascent(fs) - f.get_descent(fs)) * 0.5 - 6.0
-	_warn.draw_string(f, Vector2(tx + 2, base + 2), _warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.6 * a))
-	_warn.draw_string(f, Vector2(tx, base), _warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, a))
+	var cx := w * 0.5
+	var lw := maxf(tw + 120.0, 360.0)
+	var red := Color("c8463a")
+	# a soft dark wash behind, so it reads on anything
+	for i in range(6, 0, -1):
+		var r := Rect2(cx - lw * 0.5 - i * 14.0, 4.0 - i * 3.0, lw + i * 28.0, h - 8.0 + i * 6.0)
+		_warn.draw_rect(r, Color(0, 0, 0, 0.05 * a))
+	_warn.draw_line(Vector2(cx - lw * 0.5, 6.0), Vector2(cx + lw * 0.5, 6.0), Color(red, 0.75 * a * pulse), 1.5)
+	_warn.draw_line(Vector2(cx - lw * 0.5, h - 6.0), Vector2(cx + lw * 0.5, h - 6.0), Color(red, 0.75 * a * pulse), 1.5)
+	var cap := UiKit.t("WARNING · 수칙 경고")
+	var fc := UiKit.font("sans", 500)
+	var cw := fc.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.MIN_TEXT).x
+	_warn.draw_string(fc, Vector2(cx - cw * 0.5, 30.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.MIN_TEXT, Color(red.lightened(0.2), a))
+	var base := h * 0.5 + 12.0 + (f.get_ascent(fs) - f.get_descent(fs)) * 0.5 - 4.0
+	_warn.draw_string(f, Vector2(cx - tw * 0.5, base + 2.0), _warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.7 * a))
+	_warn.draw_string(f, Vector2(cx - tw * 0.5, base), _warn_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Color("f1d3cc"), a))
 
 
 func _draw_reticle() -> void:
@@ -927,19 +930,15 @@ func _draw_reticle() -> void:
 		return
 	var k := _target_k
 	var r := _reticle
-	# with the crosshair off, the dot only appears over something usable
+	# a small soft dot; over something usable a thin ring opens round it (no corner brackets since 2026-12-11)
 	if Game.settings.crosshair or k > 0.01:
-		r.draw_circle(Vector2.ZERO, 2.0 + k * 0.8, Color(1, 1, 1, (0.55 if Game.settings.crosshair else 0.0) + 0.4 * k))
+		var a := (0.62 if Game.settings.crosshair else 0.0) + 0.3 * k
+		r.draw_circle(Vector2.ZERO, 3.6, Color(0, 0, 0, 0.28 * a))
+		r.draw_circle(Vector2.ZERO, 2.4 + k * 0.4, Color(HUD_INK, a))
 	if k > 0.01:
-		r.draw_arc(Vector2.ZERO, 10.0, 0.0, TAU, 32, Color(1, 1, 1, 0.85 * k), 2.0, true)
-		var d := 15.0 + (1.0 - k) * 10.0
-		var l := 5.0
-		var col := Color(1, 1, 1, 0.9 * k)
-		for sx in [-1.0, 1.0]:
-			for sy in [-1.0, 1.0]:
-				var p := Vector2(d * sx, d * sy)
-				r.draw_line(p, p - Vector2(l * sx, 0), col, 2.0)
-				r.draw_line(p, p - Vector2(0, l * sy), col, 2.0)
+		var rad := 9.0 + (1.0 - k) * 6.0
+		r.draw_arc(Vector2.ZERO, rad, 0.0, TAU, 48, Color(0, 0, 0, 0.3 * k), 3.0, true)
+		r.draw_arc(Vector2.ZERO, rad, 0.0, TAU, 48, Color(HUD_INK, 0.6 * k), 1.2, true)
 	if _progress >= 0.0:
 		r.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 64, Color(1, 1, 1, 0.16), 4.0, true)
 		var p := clampf(_progress, 0.0, 1.0)
@@ -949,6 +948,94 @@ func _draw_reticle() -> void:
 		var b := _burst
 		r.draw_arc(Vector2.ZERO, 30.0 + (1.0 - b) * 46.0, 0.0, TAU, 64, Color(UiKit.CLEAR, b), 3.0 + b * 2.0, true)
 		r.draw_polyline(PackedVector2Array([Vector2(-8, 0), Vector2(-2, 6), Vector2(9, -7)]), Color(UiKit.CLEAR, b), 3.0, true)
+
+
+# =========================================================================================
+# radio replies
+# =========================================================================================
+## Where the replies come up: over the subtitles, bottom centre, a line per reply with its number (`caption` is no longer
+## shown).
+func _build_choice(root: Control) -> void:
+	_choice_root = VBoxContainer.new()
+	_choice_root.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_choice_root.offset_left = -440
+	_choice_root.offset_right = 440
+	_choice_root.offset_top = -560
+	_choice_root.offset_bottom = -322
+	_choice_root.alignment = BoxContainer.ALIGNMENT_END
+	_choice_root.add_theme_constant_override("separation", 8)
+	_choice_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_choice_root.visible = false
+	root.add_child(_choice_root)
+
+
+## Shows `options` (what you can say back) and waits: the number keys pick one (GameUI passes them to choice_pick),
+## then choice_made(index) fires. The rest of the controls stay yours while it is up.
+func choice_show(options: Array, caption := "무전 응답") -> void:
+	for c in _choice_root.get_children():
+		c.queue_free()
+	_choice_rows.clear()
+	_choice_options = options.duplicate()
+	# a row per reply: its number, small and dim, then the words (no chip, panel or key cap since 2026-12-11)
+	for i in options.size():
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 20)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var key := UiKit.label(str(i + 1), 19, Color(HUD_INK, 0.72), "sans", 400)
+		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_soft_shadow(key)
+		row.add_child(key)
+		var text := UiKit.label(UiKit.keep_all(UiKit.t(str(options[i]))), 27, Color("dcd7ce"), "sans", 400)
+		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_soft_shadow(text)
+		row.add_child(text)
+		_choice_root.add_child(row)
+		_choice_rows.append({"panel": row, "key": key, "text": text})
+		row.modulate.a = 0.0
+		var tw := row.create_tween()
+		tw.tween_interval(0.12 * i)
+		tw.tween_property(row, "modulate:a", 1.0, 0.4)
+	_choice_root.visible = true
+	_choice_root.modulate.a = 1.0
+	_choice_live = true
+	Snd.play("ui_click", -14.0, 1.3, "SFX")
+
+
+func choice_open() -> bool:
+	return _choice_live
+
+
+## The replies on offer (untranslated), for tests.
+func choice_options() -> Array:
+	return _choice_options.duplicate() if _choice_live else []
+
+
+## Picks reply `i` (0-based): its line goes bright, the others dim, they go, choice_made(i).
+func choice_pick(i: int) -> void:
+	if not _choice_live or i < 0 or i >= _choice_rows.size():
+		return
+	_choice_live = false
+	Snd.play("ui_click", -10.0, 1.0, "SFX")
+	for k in _choice_rows.size():
+		var r: Dictionary = _choice_rows[k]
+		if k == i:
+			(r.text as Label).add_theme_color_override("font_color", Color("fbf9f4"))
+			(r.key as Label).add_theme_color_override("font_color", Color("fbf9f4"))
+		else:
+			(r.panel as Control).create_tween().tween_property(r.panel, "modulate:a", 0.3, 0.15)
+	var tw := _choice_root.create_tween()
+	tw.tween_interval(0.55)
+	tw.tween_property(_choice_root, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(func() -> void: _choice_root.visible = false)
+	choice_made.emit(i)
+
+
+## Takes the replies away without an answer (the story moved on).
+func choice_hide() -> void:
+	_choice_live = false
+	_choice_options.clear()
+	_choice_root.visible = false
 
 
 # =========================================================================================
@@ -977,31 +1064,36 @@ func show_subtitle(speaker: String, text: String, duration: float) -> void:
 		return
 	for c in _sub_chip_slot.get_children():
 		c.queue_free()
-	_sub_text.add_theme_font_size_override("font_size", [22, 27, 34][clampi(int(Game.settings.subtitle_size), 0, 2)])
+	_sub_text.add_theme_font_size_override("font_size", [24, 30, 36][clampi(int(Game.settings.subtitle_size), 0, 2)])
 	_set_sub_bg(float(Game.settings.subtitle_bg))
-	var chip: Control
+	# who is talking: a small spaced line over the text (no coloured chip or icon since the 2026-12-11 restyle)
+	var who_text := ""
 	match speaker:
 		"radio":
-			chip = UiKit.chip("RADIO · %s" % who, UiKit.OPS, Color("13283a"), "radio")
+			who_text = "RADIO · %s" % who
 		"pa":
-			# solid sign chip (white on the signal blue); the PA becomes a boarding call at 75%+
-			chip = UiKit.chip("PA · 안내방송", UiKit.NAVY if _boarding else UiKit.SIGNAL_INK, _accent(), "speaker")
+			who_text = UiKit.corrupt(UiKit.t("PA · 안내방송")) if _boarding else UiKit.t("PA · 안내방송")
 		"self":
-			chip = null                                  # your own thought: no name over it
+			who_text = ""                                  # your own thought: no name over it
 		"npc":
-			# someone standing right there, not a radio voice
-			chip = UiKit.chip(who, UiKit.TEXT, Color(0.16, 0.2, 0.26, 0.92), "person")
+			who_text = who                                 # someone standing right there, not a radio voice
 		"sound":
-			# a caption for a sound ("[멀리서 바퀴 굴러가는 소리]"), not someone talking
-			chip = UiKit.chip("소리", UiKit.TEXT_DIM, Color(0.12, 0.14, 0.17, 0.85), "speaker")
+			who_text = UiKit.t("소리")                     # a caption for a sound, not someone talking
 		_:
-			chip = UiKit.chip(who if who != "" else "SYSTEM", UiKit.TEXT_DIM, Color(0.12, 0.14, 0.17, 0.85), "info")
+			who_text = who if who != "" else "SYSTEM"
+	var chip: Control = null
+	if who_text != "":
+		var sl := UiKit.label(who_text, 19, Color("b1aca3"), "sans", 400)
+		var spaced := FontVariation.new()
+		spaced.base_font = UiKit.font("sans", 400)
+		spaced.spacing_glyph = 3
+		sl.add_theme_font_override("font", spaced)
+		_soft_shadow(sl)
+		chip = sl
 	_sub_chip_slot.visible = chip != null                # (an empty slot would still leave its gap over the line)
 	if chip:
-		for ic in chip.find_children("*", "UiIcon", true, false):
-			(ic as UiIcon).animated = speaker in ["radio", "pa"]
 		_sub_chip_slot.add_child(chip)
-	_sub_text.add_theme_color_override("font_color", Color(0.86, 0.87, 0.9) if speaker == "self" else (UiKit.TEXT_DIM if speaker == "sound" else Color(0.97, 0.97, 0.97)))
+	_sub_text.add_theme_color_override("font_color", Color("d9d4cb") if speaker == "self" else (UiKit.TEXT_DIM if speaker == "sound" else Color("f4f1ea")))
 	_sub_text.text = UiKit.keep_all(body)
 	# a line that follows straight on (the colleague talks without radio clicks in between) must not be
 	# hidden by the previous line's fade-out finishing after it appeared
@@ -1036,74 +1128,62 @@ func add_note(text: String, kind: String) -> void:
 		await get_tree().process_frame
 		if _obj_text != "" and text.contains(_obj_text):
 			return
-	var accent := UiKit.TEXT_DIM
+	# just the line, right-aligned in the top right, a hairline fading in under it (the quiet look of 2026-12-11: no
+	# tile, icon or caption); danger and urgent notes in a muted red / amber, the rest bone white
+	var ink := Color(HUD_INK, 0.92)
 	match kind:
-		"task":
-			accent = UiKit.SIGNAL
 		"alert":
-			accent = UiKit.WARN
-		"good":
-			accent = UiKit.CLEAR
+			ink = Color("e0a06a")
 		"bad":
-			accent = UiKit.ALERT
-	var meta: Array = NOTE_KINDS.get(kind, NOTE_KINDS.info)
-	var caption: String = meta[0]
-	var bg := Color(0.035, 0.043, 0.055, 0.9)
-	var ink := UiKit.TEXT
-	if _boarding:
-		# taken over: notices arrive as boarding information (danger stays red)
-		if kind not in ["alert", "bad"]:
-			accent = UiKit.NAVY_TEXT
-		caption = UiKit.corrupt(caption)
-		bg = Color(UiKit.NAVY, 0.92)
-		ink = UiKit.NAVY_TEXT
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiKit.boxm(bg, Vector4.ZERO))
+			ink = Color("e48a7e")
+	var accent := ink
+	var panel := VBoxContainer.new()
+	panel.add_theme_constant_override("separation", 9)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.size = Vector2(600, 0)
 	panel.custom_minimum_size = Vector2(600, 0)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 0)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(h)
-	var tile := PanelContainer.new()
-	tile.custom_minimum_size = Vector2(56, 0)
-	tile.add_theme_stylebox_override("panel", UiKit.box(accent, Color(0, 0, 0, 0), 0, 0, 0))
-	h.add_child(tile)
-	var cc := CenterContainer.new()
-	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(cc)
-	cc.add_child(UiIcon.make(meta[1], 26, UiKit.NAVY if _boarding and accent == UiKit.NAVY_TEXT else UiKit.ink_on(accent)))
-	var body := MarginContainer.new()
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in [["margin_left", 16], ["margin_top", 11], ["margin_right", 16], ["margin_bottom", 13]]:
-		body.add_theme_constant_override(side[0], side[1])
-	h.add_child(body)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(v)
-	var accent_text := UiKit.SIGNAL_TEXT if accent == UiKit.SIGNAL else accent
-	v.add_child(UiKit.caption(caption, Color("9fb3e0") if _boarding and accent == UiKit.NAVY_TEXT else accent_text))
-	var l := UiKit.rich(UiKit.key_bbcode(text), 20, ink)
-	l.custom_minimum_size = Vector2(512, 0)
+	var l := UiKit.rich(UiKit.key_bbcode(text), 24, ink)
+	l.custom_minimum_size = Vector2(600, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(l)
+	_soft_shadow(l)
+	panel.add_child(l)
+	var line := TextureRect.new()
+	line.texture = _note_line()
+	line.custom_minimum_size = Vector2(180, 1.5)
+	line.stretch_mode = TextureRect.STRETCH_SCALE
+	line.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	line.size_flags_horizontal = Control.SIZE_SHRINK_END
+	line.modulate = Color(accent, 0.55)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(line)
+	# (no countdown bar under it — user, 2026-12-10: "타이머 바 없애줘. 그냥 뜨고 시간되면 알아서 사라지는걸로"): it shows,
+	# and goes by itself once its time is up (_update_notes)
 	var rec := {"node": panel, "life": 5.0 if kind != "alert" else 7.0, "max": 5.0 if kind != "alert" else 7.0, "accent": accent}
-	panel.draw.connect(func():
-		var rem := clampf(rec.life / rec.max, 0.0, 1.0)
-		panel.draw_rect(Rect2(56, panel.size.y - 2, (panel.size.x - 56) * rem, 2), accent_text))
 	_notes_root.add_child(panel)
 	_notes.insert(0, rec)
-	panel.position = Vector2(640, 0)
+	panel.position = Vector2(24, 0)
 	panel.modulate.a = 0.0
 	var tw := panel.create_tween().set_parallel(true)
-	tw.tween_property(panel, "position:x", 0.0, 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(panel, "modulate:a", 1.0, 0.18)
-	tile.modulate = Color(1.8, 1.8, 1.8)
-	tw.tween_property(tile, "modulate", Color.WHITE, 0.5)
+	tw.tween_property(panel, "position:x", 0.0, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.6)
 	while _notes.size() > 3:
 		_dismiss(_notes[_notes.size() - 1])
+
+
+static var _note_line_tex: GradientTexture2D
+
+
+## The hairline under a note: clear at its left end, toward the screen edge it shows.
+static func _note_line() -> GradientTexture2D:
+	if _note_line_tex == null:
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1)])
+		_note_line_tex = GradientTexture2D.new()
+		_note_line_tex.gradient = g
+		_note_line_tex.width = 128
+		_note_line_tex.height = 1
+	return _note_line_tex
 
 
 func _dismiss(rec: Dictionary) -> void:
@@ -1112,8 +1192,7 @@ func _dismiss(rec: Dictionary) -> void:
 	if not is_instance_valid(panel):
 		return
 	var tw := panel.create_tween().set_parallel(true)
-	tw.tween_property(panel, "position:x", 640.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_property(panel, "modulate:a", 0.0, 0.2)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.7)
 	tw.chain().tween_callback(panel.queue_free)
 
 
@@ -1129,9 +1208,16 @@ func _update_notes(delta: float) -> void:
 			_dismiss(rec)
 			continue
 		panel.position.y = lerpf(panel.position.y, y, 1.0 - exp(-delta * 14.0))
-		panel.queue_redraw()
-		y += panel.size.y + 8.0
+		y += panel.size.y + 18.0
 
 
 func set_visible_all(v: bool) -> void:
 	visible = v
+
+
+## A soft dark shadow under HUD text (Label or RichTextLabel) so it reads over anything.
+static func _soft_shadow(c: Control) -> void:
+	c.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.82))
+	c.add_theme_constant_override("shadow_offset_x", 0)
+	c.add_theme_constant_override("shadow_offset_y", 1)
+	c.add_theme_constant_override("shadow_outline_size", 7)

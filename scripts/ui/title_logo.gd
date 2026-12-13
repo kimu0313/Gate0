@@ -1,18 +1,25 @@
 class_name TitleLogo
 extends Control
-## "GATE [0] →" wayfinding-sign logo, drawn in code so the 0 sits optically centred in its lightbox
-## tile and the word GATE shares the tile's centre line.
+## "G A T E   0" in a thin serif, spaced wide, in bone white; the 0 has a faint red glow that breathes, and a short
+## hairline sits under the word (the quiet B · 정적 look the user picked on 2026-12-11; it replaced the blue
+## wayfinding-sign logo with its lightbox tile and arrow).
 
-const CAP := 0.70          # Bahnschrift cap / figure height relative to font size
+const WORD := "GATE 0"
+const TRACK := 0.46          # letter spacing, in ems (as the mock-up: letter-spacing .46em)
+const LINE_GAP := 24.0       # text box bottom (below the descent) to the hairline
+const LINE_W := 108.0
+const INK := Color(0.933, 0.918, 0.886, 0.9)
+const ZERO := Color("efe9df")
+const GLOW := Color(0.67, 0.12, 0.09)
 
-var font_size := 176
+var font_size := 96
 var _t := 0.0
 var _font: Font
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = UiKit.font("display", 700)
+	_font = UiKit.font("serif", 400)
 
 
 func _ready() -> void:
@@ -26,62 +33,54 @@ func _process(delta: float) -> void:
 
 func _layout() -> Dictionary:
 	var fs := font_size
-	var gate_w := _font.get_string_size("GATE", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + _tracking() * 3.0
-	var cap := fs * CAP
-	var pad := fs * 0.2
-	var tile_h := cap + pad * 2.0
-	var tile_w := tile_h * 0.82
-	var gap := fs * 0.13
-	var arrow_w := fs * 0.4
-	var glow := 18.0
-	var w := gate_w + gap + tile_w + gap * 1.3 + arrow_w + glow
-	return {"size": Vector2(w, tile_h + glow * 2.0), "gate_w": gate_w, "cap": cap, "tile": Vector2(tile_w, tile_h),
-		"gap": gap, "arrow_w": arrow_w, "glow": glow}
+	var tr := fs * TRACK
+	var w := 0.0
+	for ch in WORD:
+		w += _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + tr
+	w -= tr                                   # no spacing after the last letter
+	var h := _font.get_ascent(fs) + _font.get_descent(fs)
+	return {"size": Vector2(w, h + LINE_GAP + 1.0), "w": w, "h": h, "tr": tr}
 
 
 func _draw() -> void:
 	var L := _layout()
 	var fs := font_size
-	var cap: float = L.cap
-	var tile: Vector2 = L.tile
-	var cy: float = L.glow + tile.y * 0.5
-	var baseline := cy + cap * 0.5
-	# GATE, slightly tracked out like sign lettering
-	var gx := 0.0
-	for ch in "GATE":
-		_draw_text(ch, Vector2(gx, baseline), Color("f2f2f0"))
-		gx += _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + _tracking()
-	# lightbox tile with a slow breathing glow
-	var tx: float = L.gate_w + L.gap
-	var tr := Rect2(tx, cy - tile.y * 0.5, tile.x, tile.y)
-	var breath := 0.75 + 0.25 * sin(_t * 1.7)
-	for i in 7:
-		var k := 1.0 - i / 7.0
-		draw_rect(tr.grow(2.0 + i * 2.6), Color(UiKit.SIGNAL, 0.035 * k * breath))
-	draw_rect(tr, UiKit.SIGNAL)
-	# lightbox falloff: brighter under the top edge, fading smoothly down the acrylic
-	var strips := 16
-	for i in strips:
-		var y := tr.position.y + tr.size.y * 0.6 * i / strips
-		draw_rect(Rect2(tr.position.x, y, tr.size.x, tr.size.y * 0.6 / strips + 1.0), Color(1, 1, 1, 0.16 * (1.0 - float(i) / strips)))
-	draw_rect(Rect2(tr.position.x, tr.end.y - 5.0, tr.size.x, 5.0), UiKit.SIGNAL.darkened(0.35))
-	draw_rect(tr, UiKit.SIGNAL.darkened(0.5), false, 2.0)
-	# the 0, centred on both axes inside the tile
-	var zw := _font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	_draw_text("0", Vector2(tr.position.x + (tr.size.x - zw) * 0.5, baseline), UiKit.SIGNAL_INK)
-	# arrow on the same centre line
-	var ax: float = tr.end.x + L.gap * 1.3
-	var aw: float = L.arrow_w
-	var th := fs * 0.055
-	var ah := cap * 0.36
-	draw_line(Vector2(ax, cy), Vector2(ax + aw - th * 0.6, cy), UiKit.SIGNAL_TEXT, th)
-	draw_polyline(PackedVector2Array([Vector2(ax + aw - ah, cy - ah), Vector2(ax + aw, cy), Vector2(ax + aw - ah, cy + ah)]),
-		UiKit.SIGNAL_TEXT, th, true)
+	var tr: float = L.tr
+	var base := _font.get_ascent(fs)
+	var x := 0.0
+	var breath: float = 0.85 if Game.settings.reduce_motion else 0.75 + 0.25 * sin(_t * 1.1)
+	for ch in WORD:
+		var cw := _font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if ch == "0":
+			# a soft red halo behind the 0 only (a radial gradient), and a tight faint rim on the glyph
+			var c := Vector2(x + cw * 0.5, base - _font.get_ascent(fs) * 0.36)
+			var r := fs * 0.95
+			draw_texture_rect(_halo(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, breath))
+			_font.draw_string_outline(get_canvas_item(), Vector2(x, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5,
+					Color(GLOW, 0.28 * breath))
+			draw_string(_font, Vector2(x, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ZERO)
+		elif ch != " ":
+			draw_string(_font, Vector2(x, base), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+		x += cw + tr
+	# the hairline under the word, centred on it
+	var w: float = L.w
+	var y: float = L.h + LINE_GAP
+	draw_line(Vector2((w - LINE_W) * 0.5, y), Vector2((w + LINE_W) * 0.5, y), Color(INK, 0.32), 1.0)
 
 
-func _tracking() -> float:
-	return font_size * 0.045
+static var _halo_tex: GradientTexture2D
 
 
-func _draw_text(s: String, pos: Vector2, col: Color) -> void:
-	draw_string(_font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+static func _halo() -> GradientTexture2D:
+	if _halo_tex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		g.colors = PackedColorArray([Color(GLOW, 0.34), Color(GLOW, 0.2), Color(GLOW, 0.06), Color(GLOW, 0.0)])
+		_halo_tex = GradientTexture2D.new()
+		_halo_tex.gradient = g
+		_halo_tex.fill = GradientTexture2D.FILL_RADIAL
+		_halo_tex.fill_from = Vector2(0.5, 0.5)
+		_halo_tex.fill_to = Vector2(1.0, 0.5)
+		_halo_tex.width = 128
+		_halo_tex.height = 128
+	return _halo_tex

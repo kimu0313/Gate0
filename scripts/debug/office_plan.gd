@@ -101,7 +101,7 @@ func _ready() -> void:
 func _draw(hall: ServiceHall) -> void:
 	# the office
 	_tag("보안실", -15.6, -17.4, 0.6)
-	_tag("▲ 시작", Prologue.START.x, Prologue.START.z + 0.15, 0.36, GO)
+	_tag("▲ 시작", Vector3(-17.4, 0, -15.9).x, Vector3(-17.4, 0, -15.9).z + 0.15, 0.36, GO)
 	_tag("CCTV 관제실", Terminal.SEC_CCTV.get_center().x, Terminal.SEC_CCTV.get_center().y - 0.6, 0.36)
 	_tag("접수 카운터", Terminal.SEC_CCTV.position.x - 1.5, -22.3, 0.3)
 	_tag("보안실 북쪽", -23.5, -30.75, 0.36)
@@ -116,7 +116,7 @@ func _draw(hall: ServiceHall) -> void:
 		_bar(Vector3(x - Terminal.SEC_VIEW_SIZE.x * 0.5, 0, wz), Vector3(x + Terminal.SEC_VIEW_SIZE.x * 0.5, 0, wz), 0.16, WINDOW)
 		_tag("큰 창", x, wz - 0.7, 0.26, WINDOW)
 	# the way through: out of the west door (the key card door), W, N, V to the lift (or north up V to the stairs)
-	var way := [Prologue.START, Vector3(-22.4, 0, Terminal.SEC_ENTRY_Z), Vector3(-23.65, 0, Terminal.SEC_ENTRY_Z),
+	var way := [Vector3(-17.4, 0, -15.9), Vector3(-22.4, 0, Terminal.SEC_ENTRY_Z), Vector3(-23.65, 0, Terminal.SEC_ENTRY_Z),
 		Vector3(-23.65, 0, -24.75), Vector3(-36.1, 0, -24.75), Vector3(-36.1, 0, -6.0)]
 	for i in way.size() - 1:
 		_bar(way[i], way[i + 1], 0.07, Color(ROUTE, 0.55))
@@ -131,7 +131,7 @@ func _draw(hall: ServiceHall) -> void:
 	_tag("막힘", -11.15, -20.6, 0.24)
 	_tag("비상계단 ▲ (4F→1F)", -36.1, -28.6, 0.24, GO)
 	_tag("막힘", -19.8, -5.4, 0.24)
-	_tag("가짜 EXIT · 막힘", -31.6, -13.3, 0.22, BEAT)
+	_tag("막힘", -31.6, -13.3, 0.22)
 	_tag("엘리베이터 ▼ 1층 라운지", ServiceHall.FAR.x, -5.25, 0.3, GO)
 	_tag("숙직실", -20.5, -13.95, 0.28)
 	# the locked doors, by their plates, just off the wall on the corridor's side
@@ -143,7 +143,7 @@ func _draw(hall: ServiceHall) -> void:
 		var into := Basis(Vector3.UP, rot) * Vector3(1, 0, 0)
 		var at := Vector3(root.position.x, 0, root.position.z) + into * 0.45
 		var hot := false
-		_tag(("%s %s" % [ServiceHall.door_no(plate), plate]).strip_edges(), at.x, at.z, 0.24, BEAT if hot else DOOR, absf(cos(rot)) > 0.5)
+		_tag(plate, at.x, at.z, 0.24, BEAT if hot else DOOR, absf(cos(rot)) > 0.5)
 	# legend, scale and north
 	var lx := -34.3
 	var lines := [

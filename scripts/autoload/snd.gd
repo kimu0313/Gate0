@@ -37,7 +37,10 @@ var _muffle_fx_index := -1
 
 ## Distant one-shots scattered around the listener during a shift (creaks, duct ticks, a far beep…), sparse and
 ## quiet, never during a PA announcement. More often as the dread rises.
-const SCATTER := ["amb_creak_1", "amb_creak_2", "amb_tick_1", "amb_knock_1", "amb_far_beep_1", "amb_rattle_1", "amb_cart_1"]
+## Every knock in the game (user, 2026-12-13: "tanweraman-door-knock-505136.mp3 노크하는 소리 … 이 외에도 이후에 노크하는
+## 모든 소리에 이거 쓰면 돼"): four knocks on a door, 0.94 s.
+const KNOCK := "door_knock"
+const SCATTER := ["amb_creak_1", "amb_creak_2", "amb_tick_1", "door_knock", "amb_far_beep_1", "amb_rattle_1", "amb_cart_1"]
 var _scatter_on := false
 var _scatter_t := 0.0
 var _scatter_last := ""
@@ -215,6 +218,8 @@ func stream(sound_name: String) -> AudioStream:
 		return _cache[sound_name]
 	var path := SFX_DIR + sound_name + ".wav"
 	if not ResourceLoader.exists(path):
+		path = SFX_DIR + sound_name + ".mp3"        # (music the user gave as mp3)
+	if not ResourceLoader.exists(path):
 		path = VOICE_DIR + sound_name + ".wav"
 	if not ResourceLoader.exists(path):
 		if not _missing.has(sound_name):
@@ -228,6 +233,8 @@ func stream(sound_name: String) -> AudioStream:
 			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			w.loop_begin = 0
 			w.loop_end = int(w.get_length() * w.mix_rate)
+	if s is AudioStreamMP3 and sound_name.ends_with("_loop"):
+		(s as AudioStreamMP3).loop = true
 	_cache[sound_name] = s
 	return s
 

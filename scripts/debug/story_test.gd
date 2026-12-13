@@ -1,17 +1,20 @@
 extends Node
-## `-- --storytest [caught|tear|loop]` on the game scene (headless OK, add `--prologue` or `--chapter ch1`, and
-## `--checkpoint hub|baggage|final` to start further on): plays the part like a player — follows each beat, walks the
-## routes, presses [E] on what it needs through the player's own ray — and quits with 0 once it has reached the end of
-## the part (1 = a beat never came, 2 = caught when it should not be). `--order acb` picks the order of the three
-## branches. `caught` stands still when the chase starts and checks that, once caught, the game restarts by itself at
-## the checkpoint (the reloaded scene runs this again and escapes). `tear` (--checkpoint baggage) stands in the open in
-## baggage claim and checks it has you. `loop` plays the part but does not quit at its end, so the game goes on to the
-## next scene (scripts/debug/loop_test.gd drives the whole game that way). A story test never writes the player's save.
+## `-- --storytest [lift|liftfail|loop]` on the game scene (headless OK): plays the part like a player — follows each
+## beat, walks the routes, presses [E] on what it needs through the player's own ray — and quits with 0 once it has
+## reached the end of the part (1 = a beat never came). `loop` plays the part but does not quit at its end, so the
+## game goes on to the next scene (scripts/debug/loop_test.gd drives the whole game that way). A story test never
+## writes the player's save.
 ## The game: with no chapter it plays Shift1 (the prologue) to the end — the dead lift, the handover, the camera, the
 ## power room, the lift breaking down, the escape lever, passing out; `--chapter shift1 --checkpoint lift` with `lift`
 ## rides and escapes from the checkpoint, with `liftfail` lets the minute run out (the car falls, the reloaded scene
-## checks you are back at the lift); `--chapter wake` comes round in the lift and walks out into the dark corridor.
-## Past the 2F the clock runs at SPEED so a whole run stays short.
+## checks you are back at the lift); `--chapter wake` comes round in the lift, walks out into the dark corridor, finds the
+## escape box as it was left (the hammer in your hands), the office (its door opens), the stairs' gate: the hammer
+## breaks its padlock; down the stairs to B1 and on through it (as `--chapter baggage`);
+## `--chapter baggage` plays B1 alone
+## (LINE 2, the bag nobody checked in, the 1987 record, the storage room, the thing, C-13, the
+## passage);
+## `--chapter baggage --checkpoint ntt` with `caught` looks away until the thing catches you and checks the reload.
+
 
 const SPEED := 5.0
 
@@ -41,12 +44,10 @@ func _ready() -> void:
 	_log("start chapter=%s checkpoint=%s mode=%s" % [Game.chapter, Game.checkpoint, _mode])
 	await _tree.process_frame
 	_d.start()
-	if Game.chapter == "ch1":
-		await _ch1()
-	elif Game.chapter == "prologue":
-		await _prologue()
-	elif Game.chapter == "wake":
+	if Game.chapter == "wake":
 		await _wake()
+	elif Game.chapter == "baggage":
+		await _baggage_entry()
 	elif Game.checkpoint == "lift" and _mode in ["lift", "liftfail"]:
 		await _shift1_lift()
 	else:
@@ -138,938 +139,6 @@ func _use(root: Node, prompt: String) -> bool:
 
 
 # =========================================================================================
-## `--prologue --checkpoint bridge --storytest turnaudio` (windowed: it needs the real output device; Master is muted):
-## a steady tone from the bridge's PA speaker — inside the bridge's reverb zone — heard facing it and turned round to
-## the wall you fell through. Fails if it is silent there (Godot's own reverb-zone path played nothing on a surround
-## output) or if turning round takes it out of the front speakers (more than 9 dB down).
-func _turn_audio() -> void:
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), -80.0)
-	while _p.cutscene:
-		await _tree.process_frame
-	var b: JetBridge = world.bridge
-	var rate := 44100
-	var data := PackedByteArray()
-	data.resize(rate * 2)
-	for i in rate:
-		data.encode_s16(i * 2, int(sin(TAU * 300.0 * i / rate) * 12000.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
-	w.data = data
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_end = rate
-	# its own bus, so nothing else playing in the bridge (hums, ambience) is in the reading
-	AudioServer.add_bus()
-	var bus := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(bus, "ProbeTone")
-	AudioServer.set_bus_send(bus, "Master")
-	await _tree.process_frame
-	var tone := AudioStreamPlayer3D.new()
-	tone.stream = w
-	tone.bus = "ProbeTone"
-	tone.unit_size = 9.0
-	tone.max_distance = 80.0
-	Snd.setup_3d(tone, false)
-	world.add_child(tone)
-	tone.global_position = b.pa_point()
-	tone.play()
-	_log("speaker mode %d (%d channel pairs), panning %.2f" % [AudioServer.get_speaker_mode(), AudioServer.get_bus_channels(bus), tone.panning_strength])
-	var lv := {}
-	for face: String in ["facing the PA", "turned to the wall"]:
-		_p.look_at_point(b.pa_point() if face == "facing the PA" else b.to_global(Vector3(0.0, 1.3, 0.0)), 0.05)
-		await _wait(0.8)
-		var front := 0.0
-		var n := 0
-		var t0 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < 500:
-			await _tree.process_frame
-			front += (db_to_linear(AudioServer.get_bus_peak_volume_left_db(bus, 0)) + db_to_linear(AudioServer.get_bus_peak_volume_right_db(bus, 0))) * 0.5
-			n += 1
-		lv[face] = front / maxf(n, 1)
-		_log("%-18s front pair %.1f dB" % [face, linear_to_db(lv[face])])
-	_log("the room the world sounds are in: %s" % Snd.room_now())
-	if lv["facing the PA"] < db_to_linear(-60.0):
-		_end(1, "the PA speaker is silent in the bridge (its reverb zone)")
-		return
-	var drop := linear_to_db(maxf(lv["turned to the wall"], 1e-9) / lv["facing the PA"])
-	if drop < -9.0:
-		_end(1, "turned round in the bridge, the PA is %+.1f dB in the front speakers" % drop)
-		return
-	_end(0, "turned round in the bridge, the PA is %+.1f dB in the front speakers" % drop)
-
-
-func _prologue() -> void:
-	if _mode == "turnaudio":
-		await _turn_audio()
-		return
-	if Game.checkpoint != "chase":
-		await _obj("태블릿으로 점검 목록")
-		await _shot("01_start", 0.2)
-		world.ui.open_tablet()
-		await _wait(1.2)
-		await _shot("02_checklist", 0.0)
-		_log("tablet checklist rows: %d" % world.ui.tablet.checklist.size())
-		world.ui.close_modal()
-		_p.walk_path([Vector3(-14.2, 0.05, -15.3)], 2.2)    # setting off starts the cart beyond the door
-		await _obj("소리가 난 곳")
-		await _shot("03_office", 0.2)
-		if _p.flashlight_on:
-			_end(1, "the flashlight came on by itself (it should stay off until [F])")
-			return
-		# the cart behind the shut door: faint, creeping up
-		await _wait(1.0)
-		var shut_gain := _d.guide_gain_db
-		_log("cart behind the shut door: %+.1f dB" % shut_gain)
-		if shut_gain > -12.0:
-			_end(1, "the cart behind the shut office door is not faint (%+.1f dB)" % shut_gain)
-			return
-		# out through the office door (its only one, the west door: [E] from inside), out into the passage
-		await _walk([Vector3(-19.5, 0.05, -16.5), Vector3(-21.2, 0.05, Terminal.SEC_ENTRY_Z)], 1.6)
-		_p.look_at_point((world.terminal.sec_entry.root as Node3D).global_position + Vector3(0, 1.1, 0), 0.05)
-		await _wait(0.2)
-		if _p.current_interactable != world.terminal.sec_entry.use:
-			_end(1, "the [E] ray does not reach the office door from inside")
-			return
-		if _has_toast("[F]"):
-			_end(1, "the flashlight hint came inside the office (it should come out in the dark passage)")
-			return
-		_p.current_interactable.interact()
-		_log("[E] 문 열기 (office door)")
-		await _wait(1.2)
-		await _shot("03b_door_open", 0.0)
-		_log("cart with the door open: %+.1f dB" % _d.guide_gain_db)
-		if _d.guide_gain_db < -1.0:
-			_end(1, "the cart is still faint with the office door open (%+.1f dB)" % _d.guide_gain_db)
-			return
-		await _walk([Vector3(-23.6, 0.05, Terminal.SEC_ENTRY_Z)], 1.6)       # through it: out in the passage
-		if _p.global_position.x < Prologue.OUT_OF_OFFICE_X:
-			_end(1, "through the office door but not out in the staff passage (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-			return
-		_log("through the office door: in the passage at %s" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		await _walk([Vector3(-11.2, 0.05, -16.0)])
-		await _wait(0.3)
-		var hint: Array = _toasts.filter(func(t): return str(t[0]).begins_with("[F]"))
-		if hint.is_empty() or (hint[0][1] as Vector3).x < Prologue.OUT_OF_OFFICE_X:
-			_end(1, "no flashlight hint out in the passage (%s)" % str(hint))
-			return
-		_log("flashlight hint out of the office at x %.2f" % (hint[0][1] as Vector3).x)
-		# louder looking its way: the cart is up the passage, to the south
-		var cart_at: Vector3 = _d._guide.global_position
-		_p.look_at_point(Vector3(cart_at.x, 1.6, cart_at.z), 0.05)
-		await _wait(1.2)
-		var toward := _d._guide.volume_db
-		var me := _p.global_position
-		var away_pt := me - (cart_at - me)
-		_p.look_at_point(Vector3(away_pt.x, 1.6, away_pt.z), 0.05)
-		await _wait(1.2)
-		var away := _d._guide.volume_db
-		_log("cart looking toward it %+.1f dB, away %+.1f dB" % [toward, away])
-		if toward - away < 4.0:
-			_end(1, "the cart is not louder looking toward it (%+.1f vs %+.1f dB)" % [toward, away])
-			return
-		_p.toggle_flashlight(1)                          # out into the dark passage: [F], as the toast said
-		_log("[F] flashlight on")
-		# to the right, the fire doors at the passage's south end: locked, they only rattle and do not let you by
-		await _walk([Vector3(-11.2, 0.05, -16.0), Vector3(-11.2, 0.05, -14.5), Vector3(-11.2, 0.05, -9.1)])
-		_p.look_at_point(Prologue.FIRE_DOOR + Vector3(0, 1.1, 0), 0.05)
-		await _wait(0.2)
-		var fd := _p.current_interactable
-		if fd == null or fd == world.terminal.sec_use or fd.prompt != "문 열기":
-			_end(1, "the [E] ray does not reach the locked fire doors (got '%s')" % (fd.prompt if fd else "nothing"))
-			return
-		fd.interact()
-		_log("[E] 문 열기 (fire doors)")
-		await _shot("03c_fire_locked", 0.15)
-		await _wait(1.0)
-		_p.walk_to(Vector3(-11.2, 0.05, -7.0), 2.2)
-		await _wait(1.5)
-		_p.walk_to(_p.global_position, 1.0)
-		if _p.global_position.z > Prologue.FIRE_DOOR.z - 0.3:
-			_end(1, "the locked fire doors let the player through")
-			return
-		_log("fire doors locked: still in the passage at z %.2f" % _p.global_position.z)
-		await _walk([Vector3(-11.2, 0.05, -16.0), Vector3(-11.2, 0.05, -38.6), Vector3(-11.4, 0.05, -40.6)])
-		_log("office door shut behind: %s" % (world.terminal.sec_leaf.rotation.y < 0.05))
-		await _obj("저 사람에게")
-		await _shot("04_figure", 0.1)
-		await _walk([Vector3(-12.2, 0.05, -41.6)], 1.4)
-		_use(world.terminal, "종잇조각 살펴보기")
-		await _wait(0.5)
-		var fig: CrewFigure = (_d.part as Prologue).fig
-		fig.interactable.interact()
-		_log("[E] 말 걸기")
-		await _obj("손전등으로")
-		_p.look_at_point(fig.head_position(), 0.2)
-		await _wait(0.4)
-		await _walk([Vector3(-12.45, 0.05, -42.75)], 1.0)
-		_p.look_at_point(fig.head_position(), 0.2)
-		await _wait(3.2)
-		await _shot("05_turn", 0.0)
-		await _obj("도망쳐라", 30.0)
-		await _shot("06_broken", 0.0)
-		if _mode == "caught":
-			_log("standing still")
-			var t0 := Time.get_ticks_msec()
-			var k := 0
-			while not _d.dead and Time.get_ticks_msec() - t0 < 20000:
-				# with --shots: watch it come (the fold onto its hands, then the crawl), a frame every 0.3 s
-				if _shots != "" and k < 14 and Time.get_ticks_msec() - t0 > 300 * (k + 1):
-					_p.look_at_point(fig.head_position(), 0.01)
-					k += 1
-					await _shot("06d_coming_%02d" % k, 0.0)
-					continue
-				await _tree.process_frame
-			if not _d.dead:
-				_end(1, "it never caught a player standing still")
-				return
-			_log("caught -> dark, the game restarts at the checkpoint by itself")
-			await _wait(0.8)
-			await _shot("06c_caught_dark", 0.0)
-			# the reloaded scene runs this test again from checkpoint "chase" and escapes; if it never reloads, fail
-			await _wait(8.0)
-			_end(1, "caught, but the game did not restart from the checkpoint")
-			return
-	else:
-		await _obj("도망쳐라", 30.0)
-	if _mode == "chaseturn":
-		await _chase_turn()
-		return
-	await _wait(0.3)
-	if world.terminal.sec_door.visible:
-		_end(1, "the security office door is still on the passage wall in the chase")
-		return
-	# down the passage, right up to the fire doors at its end (they must stop you), then push them with [E]
-	_p.walk_path([Vector3(-11.3, 0.05, -39.8), Vector3(-11.2, 0.05, -30.0), Vector3(-11.2, 0.05, -16.0), Vector3(-11.2, 0.05, -9.05)], 4.4)
-	await _wait(2.2)
-	if _shots != "":
-		_p.look_at_point((_d.part as Prologue).fig.head_position(), 0.01)
-		await _shot("07_behind", 0.05)
-		_p.set_look(PI, 0.0)
-	await _wait(1.8)
-	await _shot("08_fire_door", 0.0)
-	var t2 := Time.get_ticks_msec()
-	while _p.walking() and Time.get_ticks_msec() - t2 < 6000:
-		await _tree.process_frame
-	_p.walk_to(_p.global_position, 1.0)
-	await _wait(0.4)
-	if _d.bridge.contains(_p.global_position) or _p.global_position.z > Prologue.FIRE_DOOR.z - 0.3:
-		_end(1, "running into the fire doors took the player through")
-		return
-	_log("ran into the fire doors, still in the passage at z %.2f" % _p.global_position.z)
-	_p.look_at_point(Prologue.FIRE_DOOR + Vector3(0, 1.1, 0), 0.05)
-	await _wait(0.15)
-	var it := _p.current_interactable
-	if it == null or it.prompt != "문 열고 나가기":
-		_end(1, "the [E] ray does not reach the fire doors (got '%s')" % (it.prompt if it else "nothing"))
-		return
-	await _shot("08a_door_closed", 0.0)
-	it.interact()
-	_log("[E] 문 열고 나가기")
-	await _wait(0.2)
-	await _shot("08b_door_swings", 0.0)
-	await _wait(0.15)
-	await _shot("08c_stumbling", 0.0)
-	# the impact: out for a moment, then the eyes flutter open on the floor
-	await _wait(1.15)
-	if _p.eyes < 0.9:
-		_end(1, "the eyes are not shut after the fall (eyes %.2f)" % _p.eyes)
-		return
-	await _shot("09_dark", 0.0)
-	await _wait(1.05)
-	await _shot("09a_waking", 0.0)
-	await _wait(1.1)
-	await _shot("09b_waking", 0.0)
-	await _wait(1.15)
-	await _shot("09c_awake", 0.0)
-	await _wait(2.0)
-	await _shot("10_door_gone", 0.0)
-	await _wait(2.7)
-	await _shot("11_getting_up", 0.0)
-	while _p.cutscene:
-		await _tree.process_frame
-	if _p.eyes > 0.05 or _p.eyes_script >= 0.0 or not world.ui.hud.visible:
-		_end(1, "up, but the eyes are not open (eyes %.2f, held %.2f) or the HUD is hidden" % [_p.eyes, _p.eyes_script])
-		return
-	# on your feet: the tablet (nothing waits for it) has lost you; nothing happens until you set off — a second after
-	# your first step, the chime, the PA and the board
-	world.ui.open_tablet()
-	await _wait(1.0)
-	while world.ui.tablet_locked:
-		await _tree.process_frame
-	await _shot("12_unknown", 0.3)
-	_log("tablet lost=%s sys=%s" % [world.ui.tablet.lost, world.ui.tablet._sys.visible])
-	if not world.ui.tablet.lost:
-		_end(1, "the tablet did not lose the player in the boarding bridge")
-		return
-	world.ui.close_modal()
-	await _wait(1.5)
-	if Snd.pa_busy or _d.pa_clip != "":
-		_end(1, "the PA started before the player set off")
-		return
-	var t_go := Time.get_ticks_msec()
-	_p.walk_to(_p.global_position + _p.forward() * 1.2, 1.4)
-	while Snd.pa_busy == false:
-		await _tree.process_frame
-	_log("PA chime %.1f s after the first step" % ((Time.get_ticks_msec() - t_go) / 1000.0))
-	await _obj("앞으로 나아가기", 30.0)
-	_log("board lit %.1f s after the first step" % ((Time.get_ticks_msec() - t_go) / 1000.0))
-	await _shot("13_board", 0.2)
-	# up to the gate door: a fire door chained shut, it only rattles; the key on the carpet in front of it ends the
-	# prologue (the title follows a couple of seconds after the blackout, so quit at once)
-	var b: JetBridge = world.bridge
-	await _walk([b.door_front()], 2.2)
-	await _obj("문 열기", 6.0)
-	_p.look_at_point(b.gate_door.global_position + Vector3(0, 1.1, 0), 0.05)
-	await _wait(0.2)
-	if _p.current_interactable != b.door_use:
-		_end(1, "the [E] ray does not reach the gate door")
-		return
-	_p.current_interactable.interact()
-	_log("[E] 문 열기 (gate door, chained)")
-	await _obj("열쇠 찾기", 6.0)
-	if world.ui.hud._obj_head.visible:
-		_end(1, "an objective is shown on the HUD (none should be)")
-		return
-	await _shot("13b_gate_chained", 0.1)
-	if not b.locked:
-		_end(1, "the chained gate door opened in the prologue")
-		return
-	var key: Node3D = (_d.part as Prologue).key_node
-	_p.look_at_point(key.global_position, 0.1)
-	await _wait(0.25)
-	if _p.current_interactable == null or _p.current_interactable.prompt != "열쇠 줍기":
-		_end(1, "the [E] ray does not reach the key")
-		return
-	await _shot("13c_key", 0.0)
-	_p.current_interactable.interact()
-	_log("[E] 열쇠 줍기")
-	if world.ui.fade_alpha() < 0.99:
-		_end(1, "picking up the key did not go black at once")
-		return
-	if _mode == "loop":
-		_log("prologue played through to the key and the blackout; the game goes on")
-		return
-	_end(0, "prologue played through to the key and the blackout (SCENE 05 next)")
-
-
-## `chaseturn` (from checkpoint chase): run up the passage and turn round now and then with the run key still held —
-## which takes you a few steps back toward it — and watch it come: from one drawn frame to the next its body and its
-## head must never move away from you (a backward step reads as it falling back and coming again).
-func _chase_turn() -> void:
-	var fig: CrewFigure = (_d.part as Prologue).fig
-	# one run without stopping: twice a look back that carries you `--back` metres (default 2.5) toward it before you turn
-	# again
-	var back_m := 2.5
-	var args := OS.get_cmdline_user_args()
-	var bi := args.find("--back")
-	if bi >= 0 and bi + 1 < args.size():
-		back_m = float(args[bi + 1])
-	var turns := [-34.0, -25.0]
-	var pts: Array = []
-	for z: float in turns:
-		pts.append(Vector3(-11.2, 0.05, z))
-		pts.append(Vector3(-11.2, 0.05, z - back_m))
-	pts.append(Vector3(-11.2, 0.05, -16.0))
-	_p.walk_path(pts, 4.4)
-	var last := fig.global_position
-	var last_head := fig.head_position()
-	var back := 0.0
-	var back_head := 0.0
-	var n_back := 0
-	var n_frames := 0
-	var closest := 100.0
-	var gaps: Array = []                  # [time s, gap m]: the gap must never open up much while it is close
-	var worst_open := 0.0
-	var next_log := 0.0
-	var t0 := Time.get_ticks_msec()
-	while _p.walking():
-		if _d.dead:
-			_end(2, "caught while running up the passage (closest %.1f m)" % closest)
-			return
-		await _tree.process_frame
-		if fig._walking and fig.speed >= 3.9:               # (not the head start while it wrings itself round)
-			var gap := Vector2(_p.global_position.x - fig._pos.x, _p.global_position.z - fig._pos.z).length()
-			closest = minf(closest, gap)
-			var now := (Time.get_ticks_msec() - t0) / 1000.0
-			gaps.append([now, gap])
-			while gaps.size() > 1 and now - float(gaps[0][0]) > 1.0:
-				var was: Array = gaps.pop_front()
-				if float(was[1]) < 6.0:
-					worst_open = maxf(worst_open, gap - float(was[1]))
-			if now >= next_log:
-				next_log = now + 0.5
-				_log("  t %.1f  you at z %.1f  it is %.1f m behind" % [now, _p.global_position.z, gap])
-		var at := fig.global_position
-		var head := fig.head_position()
-		if at.is_equal_approx(last):
-			continue
-		n_frames += 1
-		var to_p := _p.global_position - last
-		to_p.y = 0.0
-		var dir := to_p.normalized()
-		var b := -(at - last).dot(dir)
-		var bh := -(head - last_head).dot(dir)
-		if b > 0.05 or bh > 0.12:
-			n_back += 1
-			_log("drawn frame moves away: body %.2f m, head %.2f m (it at z %.1f, you at z %.1f)" % [b, bh, at.z, _p.global_position.z])
-		back = maxf(back, b)
-		back_head = maxf(back_head, bh)
-		last = at
-		last_head = head
-	_log("%d drawn frames, %d moved away; worst body %.2f m, head %.2f m; closest it came %.1f m; once close, the gap opened at most %.1f m in a second" % [n_frames, n_back, back, back_head, closest, worst_open])
-	if n_back > 0:
-		_end(1, "it was drawn moving away from the player %d times" % n_back)
-		return
-	if worst_open > 1.0:
-		_end(1, "once it was close, the gap opened %.1f m within a second (it fell back)" % worst_open)
-		return
-	_end(0, "chase: it never falls back, turning round or not")
-
-
-# =========================================================================================
-func _ch1() -> void:
-	var part := _d.part as Chapter1
-	if Chapter1.STAGES.find(Game.checkpoint) > 0:
-		Engine.time_scale = SPEED
-		await _after_lounge(part)
-		return
-	var b: JetBridge = world.bridge
-	# where the prologue ended: at the chained door with the key in hand
-	await _obj("자물쇠 열기")
-	_log("carrying %s, %.1f m from the door" % [str(Game.inventory), _p.global_position.distance_to(b.door_front())])
-	if not Game.has_item("key_gate"):
-		_end(1, "ch1 opens without the key the prologue ended on")
-		return
-	if _p.flashlight_on:
-		_end(1, "ch1 opens with the flashlight on (it should start off)")
-		return
-	_p.look_at_point(b.gate_door.global_position + Vector3(0, 1.1, 0), 0.05)
-	await _wait(0.2)
-	if _p.current_interactable != b.door_use:
-		_end(1, "the [E] ray does not reach the gate door")
-		return
-	await _shot("20_door_chained", 0.4)
-	_log("door prompt: " + b.door_use.prompt)
-	_p.current_interactable.interact()
-	await _obj("문 너머로", 10.0)
-	_p.look_at_point(b.gate_door.global_position + Vector3(0, 1.2, 0), 0.3)
-	await _shot("21_open", 0.8)
-	_log("carrying %s, locked=%s" % [str(Game.inventory), b.locked])
-	await _walk([b.to_global(Vector3(0, 0.05, -JetBridge.LENGTH - 1.4))], 1.4)
-	await _wait(0.6)
-	var q := _p.global_position
-	if not part._through or q.x > Terminal.SEC_LEG.position.x - 0.1 or q.x < Terminal.SEC_ENTRY_PLANE.x - 0.4 or absf(q.z - Terminal.SEC_ENTRY_Z) > 1.4 or absf(q.y) > 0.5:
-		_end(1, "through the gate door but not in the vestibule outside the office (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
-		return
-	_log("through the gate door: in the vestibule outside the office's west door at %s" % str(q.snapped(Vector3.ONE * 0.1)))
-	await _shot("22_vestibule", 0.2)
-	# into the office by its west door (its only door): it shuts and locks behind you
-	var t: Terminal = world.terminal
-	await _walk([Vector3(-20.8, 0.05, Terminal.SEC_ENTRY_Z), Vector3(-19.4, 0.05, -17.2), Vector3(-18.0, 0.05, -17.2)], 1.4)
-	await _wait(1.0)
-	if (t.sec_entry.leaf as Node3D).rotation.y > 0.05:
-		_end(1, "the west door did not shut behind the player")
-		return
-	_log("west door shut behind")
-	_p.look_at_point(Vector3(-16.6, 1.2, -20.0), 0.3)
-	await _shot("23_office", 0.4)
-	# the key card door (west) is locked: it rattles and the order is to find the card
-	await _walk([Vector3(-19.5, 0.05, -16.5), Vector3(-21.2, 0.05, Terminal.SEC_ENTRY_Z)], 1.4)
-	var west: Node3D = t.sec_entry.root
-	_p.look_at_point(west.global_position + Vector3(0, 1.1, 0), 0.05)
-	await _wait(0.2)
-	if _p.current_interactable != t.sec_entry.use:
-		_end(1, "the [E] ray does not reach the office's key card door")
-		return
-	_p.current_interactable.interact()
-	_log("[E] 문 열기 (the key card door, locked)")
-	await _obj("키 카드 찾기", 6.0)
-	await _wait(0.6)
-	if world.ui.hud._obj_head.visible:
-		_end(1, "an objective is shown on the HUD (none should be)")
-		return
-	if (t.sec_entry.leaf as Node3D).rotation.y > 0.05:
-		_end(1, "the locked key card door opened")
-		return
-	# tried again, a thought says it wants a key card — once, not on every try
-	var thoughts: Array[String] = []
-	var on_sub := func(kind: String, text: String, _dur: float):
-		if kind == "self":
-			thoughts.append(text)
-	Events.subtitle.connect(on_sub)
-	for k in 2:
-		_p.current_interactable.interact()
-		await _wait(0.4)
-	Events.subtitle.disconnect(on_sub)
-	_log("thoughts at the locked door: %s" % [thoughts])
-	if thoughts.size() != 1 or thoughts[0] != "……키 카드가 필요한 것 같다.":
-		_end(1, "trying the locked key card door again should think it needs a key card, once")
-		return
-	await _shot("23b_needs_card", 0.2)
-	# a wrong drawer first, then the right one (the guard's desk, bottom): look, [E], the card
-	await _walk([Vector3(-19.5, 0.05, -16.6), Vector3(-17.3, 0.05, -17.2)], 1.4)
-	for name_text: String in ["c1", Chapter1.CARD_DRAWER]:
-		var dr: Drawer = t.sec_drawers[name_text]
-		var stand := dr.global_position + dr.global_basis.z * 1.0
-		await _walk([Vector3(stand.x, 0.05, stand.z)], 1.0)
-		_p.look_at_point(dr.global_position, 0.1)
-		await _wait(0.25)
-		if _p.current_interactable != dr.interactable:
-			_end(1, "the [E] ray does not reach drawer %s" % name_text)
-			return
-		dr.interactable.interact()
-		_log("[E] 서랍 열기 (%s)" % name_text)
-		await _wait(0.6)
-		await _shot("24_drawer_" + name_text, 0.0)
-		if part._card_use and part._card_use.enabled:
-			_p.look_at_point(part._card_node.global_position, 0.1)
-			await _wait(0.25)
-			if _p.current_interactable != part._card_use:
-				_end(1, "the [E] ray does not reach the key card in drawer %s" % name_text)
-				return
-			_p.current_interactable.interact()
-			_log("[E] 키 카드 줍기 (%s)" % name_text)
-			break
-		_p.look_at_point(dr.global_position, 0.1)
-		await _wait(0.2)
-		dr.interactable.interact()
-		_log("[E] 서랍 닫기 (%s)" % name_text)
-		await _wait(0.4)
-	if not Game.has_item("keycard"):
-		_end(1, "no key card after the drawers")
-		return
-	await _obj("키 카드로", 6.0)
-	# the reader by the west door: OK, the lock lets go, the door swings open; out into the corridor past it
-	await _walk([Vector3(-17.3, 0.05, -17.2), Vector3(-19.5, 0.05, -16.5), Vector3(-21.45, 0.05, -15.55)], 1.4)
-	_p.look_at_point(t.sec_reader.global_position, 0.1)
-	await _wait(0.25)
-	if _p.current_interactable != t.sec_reader.interactable:
-		_end(1, "the [E] ray does not reach the card reader")
-		return
-	await _shot("25_reader", 0.0)
-	_p.current_interactable.interact()
-	_log("[E] 출입카드 태그")
-	await _obj("밖으로 나가기", 6.0)
-	await _wait(1.6)
-	await _shot("26_door_open", 0.0)
-	# through the door: not the dark vestibule but the service corridor; its door slams and locks behind you
-	await _walk([Vector3(-21.6, 0.05, Terminal.SEC_ENTRY_Z), Vector3(-23.5, 0.05, Terminal.SEC_ENTRY_Z)], 1.4)
-	await _wait(0.3)
-	var hall: ServiceHall = part.hall
-	if not part._in_hall or not hall.contains(_p.global_position):
-		_end(1, "through the office door but not in the service corridor (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return
-	_log("through the office door: in the service corridor at %s" % str(hall.to_local(_p.global_position).snapped(Vector3.ONE * 0.1)))
-	await _obj("1층으로", 6.0)
-	await _wait(1.6)
-	if (hall.entry.leaf as Node3D).rotation.y > 0.05:
-		_end(1, "the corridor's entrance door did not shut behind the player")
-		return
-	_log("corridor door shut behind")
-	_p.look_at_point(hall.to_global(Vector3(-23.65, 1.4, -24.0)), 0.3)
-	await _shot("27_corridor", 0.6)
-	if not _p.no_sprint:
-		_end(1, "the sprint key still works in the corridor")
-		return
-	# north up the corridor past the office's windows, along the north arm's and down the last run to the lift
-	# (nothing happens on the way any more)
-	var far := ServiceHall.FAR
-	await _walk([hall.to_global(Vector3(-23.65, 0.05, Terminal.SEC_VIEW_W[0]))], 2.2)
-	_p.look_at_point(hall.to_global(Vector3(Terminal.SEC_LEG.position.x, 1.7, Terminal.SEC_VIEW_W[0])), 0.3)
-	await _shot("27e_office_window", 0.6)
-	await _walk([hall.to_global(Vector3(-23.65, 0.05, -24.75)), hall.to_global(Vector3(far.x, 0.05, -24.75)),
-			hall.to_global(Vector3(far.x - 0.5, 0.05, far.z - 1.3))], 2.2)
-	_log("corridor: walked through to the lift")
-	# the lift at the run's end, down to the lounge on 1F (the stairs are --lift-test's)
-	var lift: Lift = (world.terminal as Terminal).lift
-	if not await _press((lift.cars[0].call as Node3D).global_position, "엘리베이터 부르기"):
-		return
-	var t_call := Time.get_ticks_msec()
-	while not (lift.doors_open and not lift.busy) and Time.get_ticks_msec() - t_call < 8000:
-		await _tree.process_frame
-	if not lift.doors_open:
-		_end(1, "the lift's doors did not open at 4F")
-		return
-	await _shot("28_lift", 0.0)
-	var car0: Node3D = lift.cars[0].root
-	await _walk([hall.to_global(far + Vector3(0, 0.05, -0.5)), car0.global_transform * Vector3(0.2, 0.05, -0.9)], 1.4)
-	if not lift.is_inside(0):
-		_end(1, "could not step into the lift (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return
-	if not await _press((lift.cars[0].go as Node3D).global_position, "1층 누르기"):
-		return
-	var t_ride := Time.get_ticks_msec()
-	while not (lift.at == 1 and lift.doors_open and not lift.busy) and Time.get_ticks_msec() - t_ride < 20000:
-		await _tree.process_frame
-	await _shot("29_lift_open", 0.0)
-	var arrive := _p.global_position
-	if not part._in_lounge or not lift.is_inside(1):
-		_end(1, "the lift did not bring the player down to the lounge (at %s)" % str(arrive.snapped(Vector3.ONE * 0.1)))
-		return
-	_log("down in the lift: in the lounge's car at %s" % str(arrive.snapped(Vector3.ONE * 0.1)))
-	var car1: Node3D = lift.cars[1].root
-	await _walk([car1.global_transform * Vector3(0, 0.05, 0.6), _at(Terminal.HALL_E - 2.5, Terminal.LIFT_Z)], 1.6)
-	if _p.global_position.x > Terminal.HALL_E - 1.5 or absf(_p.global_position.y) > 0.3:
-		_end(1, "could not step out of the lift into the lounge (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return
-	await _obj("수속 장치", 8.0)
-	_p.look_at_point(Vector3(-3.0, 1.2, 20.0), 0.3)
-	await _shot("30_lounge_1f", 0.6)
-	Engine.time_scale = SPEED
-	_log("out of the lift on the lounge floor at %s" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-	await _shot("31_lounge_floor", 0.3)
-	await _walk([_at(Terminal.HALL_E - 2.5, NORTH_AISLE), _at(MID_LANE, NORTH_AISLE)], 3.0)
-	await _after_lounge(part)
-
-
-# =========================================================================================
-## From the lounge floor on: the device, the three branches, the check-in, the last run.
-func _after_lounge(part: Chapter1) -> void:
-	var hub := part.hub
-	if _mode == "tear":
-		await _tear_test(part)
-		return
-	if Game.checkpoint != "final":
-		if not hub.seen:
-			await _walk([_at(MID_LANE, NORTH_AISLE), _at(MID_LANE, -4.0), _at(1.2, -5.9)], 3.0)
-			var t0 := Time.get_ticks_msec()
-			while not hub.seen and Time.get_ticks_msec() - t0 < 6000:
-				await _tree.process_frame
-			if not hub.seen:
-				_end(1, "standing at the device did not count as seeing it")
-				return
-			await _shot("32_device", 0.2)
-			await _wait(9.0)
-			if not (part.fog as PartFog).entered() and CabinWay.way._seal != null:
-				_end(1, "the cabin's door did not open after the device")
-				return
-		var order := "acb"
-		var args := OS.get_cmdline_user_args()
-		var oi := args.find("--order")
-		if oi >= 0 and oi + 1 < args.size():
-			order = args[oi + 1]
-		for b: String in order:
-			if Game.flag("done_" + b):
-				continue
-			match b:
-				"a":
-					if not await _branch_a(part):
-						return
-				"b":
-					if not await _branch_b(part):
-						return
-				"c":
-					if not await _branch_c(part):
-						return
-			await _wait(1.0)
-			_log("back in the lounge after %s: %d returns, carrying %s" % [b, int(Game.flags.get("returns", 0)), str(Game.inventory)])
-			await _shot("40_back_" + b, 0.3)
-		await _lounge_route(_at(1.2, -5.9))
-		if not await _press(PartHub.DEVICE_AT + Vector3(0, 1.3, 0.2), "수속 장치에 넣기"):
-			return
-		# checked_in comes at the end of the check-in announcement, which plays in real time (not at SPEED): 13-15 s
-		# on a free machine, more under load, so give it room
-		var t1 := Time.get_ticks_msec()
-		while not hub.checked_in and Time.get_ticks_msec() - t1 < 30000:
-			await _tree.process_frame
-		if not hub.checked_in:
-			_end(1, "all three in the device and the check-in did not complete (%s)" % str(hub._in))
-			return
-		_log("check-in complete; tablet passenger=%s" % world.ui.tablet.passenger)
-	await _final(part)
-
-
-## The lounge's walking lanes (since it was cut down to 37 x 32 m): the north aisle under the 2F's edge, a south lane
-## past the ends of the escalators' side rails (1.2 m out past the foot) and short of the down unit's side of their
-## out-of-service clutter, north of the seats the nose threw (the cabin's door is at its west end), the lane between
-## the north seat blocks (it runs on through the strip's opening), and the 2F's north gallery.
-const NORTH_AISLE := 3.8
-const SOUTH_LANE := 13.6
-const MID_LANE := 1.25
-const GALLERY_Z := 0.0
-
-
-## Across the lounge floor to `to`, round the seats and the escalators: from among the seats on the glass side out
-## along the east wall, then by the lanes above.
-func _lounge_route(to: Vector3) -> void:
-	if _p.global_position.y > 3.0:
-		# down from the 2F by the down escalator: round its north side
-		var from := _p.global_position
-		var first: Array
-		if from.x < -15.0:
-			first = [_at(-17.5, from.z), _at(-17.5, GALLERY_Z)]
-		elif from.x > 3.0 and from.z > 2.5:
-			first = [_at(5.5, from.z), _at(5.5, GALLERY_Z)]
-		else:
-			first = [_at(from.x, GALLERY_Z)]
-		var down: float = Terminal.escalator_units().filter(func(u: Array) -> bool: return u[1])[0][0].x
-		await _walk(first + [_at(down, GALLERY_Z), Vector3(down, 0.0, SOUTH_LANE), _at(down + 1.6, SOUTH_LANE)], 2.4)
-	var q := _p.global_position
-	var pts: Array = []
-	if q.z > 16.0:
-		pts += [_at(Terminal.HALL_E - 1.7, q.z), _at(Terminal.HALL_E - 1.7, SOUTH_LANE)]
-	elif q.z > 9.0:
-		pts += [_at(q.x, SOUTH_LANE)]
-	elif q.z < -2.5:
-		pts += [_at(MID_LANE, -4.0)]
-	else:
-		pts += [_at(q.x, NORTH_AISLE)]
-	var south := q.z > 9.0
-	if to.z > 9.0:
-		if not south:
-			pts += [_at(MID_LANE, NORTH_AISLE), _at(MID_LANE, SOUTH_LANE)]
-		pts += [_at(to.x, SOUTH_LANE)]
-	else:
-		if south:
-			pts += [_at(MID_LANE, SOUTH_LANE)]
-		pts += [_at(MID_LANE, NORTH_AISLE)]
-		if to.z < -2.5:
-			pts += [_at(MID_LANE, -4.0)]
-	pts.append(to)
-	await _walk(pts, 3.0)
-
-
-func _branch_a(part: Chapter1) -> bool:
-	var fog := part.fog
-	_log("branch A")
-	await _lounge_route(_at(-16.0, SOUTH_LANE))
-	await _walk([_at(-19.0, CabinWay.DOOR_Z), _at(-21.65, CabinWay.DOOR_Z + 0.1), _at(-21.65, CabinWay.DOOR_Z + 2.5)], 3.0)
-	await _shot("41_cabin", 0.2)
-	var way := CabinWay.way
-	var t0 := Time.get_ticks_msec()
-	while not fog._use.enabled and Time.get_ticks_msec() - t0 < 60000:
-		_p.walk_to(_p.global_position + Vector3(0, 0, 3.0), 3.0)
-		await _tree.process_frame
-	if not fog._use.enabled:
-		_end(1, "the reading light never came on (%d turns)" % way.turns)
-		return false
-	_log("the reading light is on after %d turns" % way.turns)
-	await _walk([_at(-21.65, PartFog.SEAT.z - 0.4)], 2.0)
-	await _shot("42_reading_light", 0.4)
-	if not await _press(Vector3(-21.95, 0.8, PartFog.SEAT.z), "탑승권 줍기"):
-		return false
-	t0 = Time.get_ticks_msec()
-	while _p.global_position.x > -26.0 and Time.get_ticks_msec() - t0 < 30000:
-		_p.walk_to(_p.global_position + Vector3(0, 0, 3.0), 3.0)
-		await _tree.process_frame
-	if _p.global_position.x > -26.0:
-		_end(1, "the aisle did not let the player through after the pass")
-		return false
-	await _shot("43_hall", 2.0)
-	await _walk([_at(-29.03, -14.0), _at(-29.03, -4.0), _at(-28.0, 20.0), _at(-27.5, 26.0)], 3.0)
-	if _p.global_position.y < 3.5:
-		_end(1, "did not get up to the hall's 2F deck (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return false
-	if not await _press(PartFog.DECK_DOOR + Vector3(0, 1.2, 0), "문 열기"):
-		return false
-	var t1 := Time.get_ticks_msec()
-	while not Game.flag("done_a") and Time.get_ticks_msec() - t1 < 12000:
-		await _tree.process_frame
-	if not Game.flag("done_a"):
-		_end(1, "through the deck door but branch A did not end (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return false
-	return true
-
-
-## Up on the 2F from wherever you are in the lounge.
-func _to_2f(x: float) -> void:
-	var q := _p.global_position
-	if q.y > 3.0:
-		var way: Array = [_at(-17.5, q.z), _at(-17.5, GALLERY_Z)] if q.x < -15.0 else [_at(q.x, GALLERY_Z)]
-		await _walk(way + [_at(x, GALLERY_Z)], 3.0)
-		return
-	var up: float = Terminal.escalator_units().filter(func(u: Array) -> bool: return not u[1])[0][0].x
-	await _lounge_route(_at(up + 3.0, SOUTH_LANE))
-	await _walk([_at(up, SOUTH_LANE), Vector3(up, 0.0, GALLERY_Z - 0.5)], 2.2)
-	await _walk([_at(x, GALLERY_Z)], 3.0)
-
-
-func _branch_b(part: Chapter1) -> bool:
-	var rep := part.repeat
-	_log("branch B")
-	# up on the 2F and along its east gallery into unit e2, to the door in its back wall
-	var e2 := Shops.frame(Shops.UNITS[6])
-	var gx := (Terminal.ATRIUM.end.x + Terminal.HALL_E) * 0.5
-	await _to_2f(gx)
-	await _walk([_at(gx, GALLERY_Z), _at(gx, e2.origin.z), _at(Terminal.HALL_E + 4.4, e2.origin.z)], 3.0)
-	var t0 := Time.get_ticks_msec()
-	while not rep.room.to_local(_p.global_position).length() < 12.0 and Time.get_ticks_msec() - t0 < 6000:
-		await _tree.process_frame
-	await _wait(1.0)
-	if rep.room.to_local(_p.global_position).length() > 12.0:
-		_end(1, "at the unit's back door but not in the repeat room (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return false
-	await _shot("44_repeat", 0.3)
-	var room := rep.room
-	for k in PartRepeat.ROOMS:
-		var task: Array = PartRepeat.TASKS[k]
-		_log("room %d: %s" % [k, str(task)])
-		await _shot("45_room_%d" % k, 0.2)
-		if task[0] == "switch":
-			var sw: Node3D = room.switches[task[1]]
-			var q := sw.position + sw.basis.z * 1.0
-			await _walk([room.to_global(Vector3(0, 0.05, -1.2)), room.to_global(Vector3(q.x, 0.05, q.z))], 2.4)
-			if not await _press(sw.global_position, "스위치 올리기"):
-				return false
-		elif task[0] == "drawer":
-			var dr: Drawer = room.desk_drawers[task[1]]
-			var stand := dr.global_position + dr.global_basis.z * 0.95
-			await _walk([room.to_global(Vector3(0, 0.05, -1.2)), _at(stand.x, stand.z)], 2.4)
-			_p.global_position.y = room.global_position.y + 0.05
-			if not await _press(dr.global_position, dr.interactable.prompt):
-				return false
-		else:
-			await _walk([room.to_global(Vector3(0, 0.05, -1.4)), room.to_global(Vector3(-0.5, 0.05, -3.25))], 2.4)
-			if not await _press(room.card_node.global_position + Vector3(0, 0.1, 0), "신원 카드 줍기"):
-				return false
-		await _wait(1.0)
-		if not rep._unlocked:
-			_end(1, "room %d's task did not unlock its door" % k)
-			return false
-		await _walk([room.to_global(Vector3(0, 0.05, -4.6)), room.to_global(Vector3(0, 0.05, -6.8))], 2.4)
-		await _wait(0.8)
-	var t1 := Time.get_ticks_msec()
-	while not Game.flag("done_b") and Time.get_ticks_msec() - t1 < 10000:
-		await _tree.process_frame
-	if not Game.flag("done_b"):
-		_end(1, "through the last room but branch B did not end (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return false
-	return true
-
-
-func _branch_c(part: Chapter1) -> bool:
-	var bags := part.bags
-	_log("branch C")
-	if Game.checkpoint != "baggage":
-		await _lounge_route(_at(1.2, -4.0))
-		await _walk([_at(4.0, -5.5), _at(11.0, -5.5)], 3.0)
-		await _wait(0.6)
-		await _walk([_at(14.0, -5.5), _at(20.5, -5.5)], 3.0)
-	var t0 := Time.get_ticks_msec()
-	while not bags._inside and Time.get_ticks_msec() - t0 < 8000:
-		await _tree.process_frame
-	if not bags._inside:
-		_end(1, "at the shutter but not in baggage claim (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return false
-	await _shot("46_baggage", 0.5)
-	# along the north wall to the pillar there: hugging it you are safe, and the belt comes round within reach
-	await _walk([_at(-29.9, -62.5)], 3.0)
-	var belt: BaggageBelt = bags._belt
-	t0 = Time.get_ticks_msec()
-	var rounds := 0
-	var was_busy := false
-	while not bags._got_tag and Time.get_ticks_msec() - t0 < 120000:
-		if _d.dead:
-			_end(2, "caught behind the pillar in baggage claim")
-			return false
-		if bags._busy and not was_busy:
-			rounds += 1
-		was_busy = bags._busy
-		for bag: Dictionary in belt.bags:
-			if bag.kind == "name":
-				var node: Node3D = bag.node
-				if node.global_position.distance_to(_p.global_position) < 2.5:
-					_p.look_at_point(node.global_position + Vector3(0, 0.5, 0), 0.02)
-					var it := _p.current_interactable
-					if it and it.prompt == "가방 들어 확인하기" and it.get_parent() == node:
-						it.interact()
-						_log("[E] 내 가방")
-		await _tree.process_frame
-	if not bags._got_tag:
-		_end(1, "never found the bag with the player's name on the belt (%d bags)" % belt.bags.size())
-		return false
-	_log("the bag tag, after %d rounds of the tearing" % rounds)
-	await _walk([_at(-19.6, -62.3)], 3.0)
-	if not await _press(belt.global_position + Vector3(belt.half + belt.radius - 0.2, 1.3, 0), "벨트에 올라타기"):
-		return false
-	var t1 := Time.get_ticks_msec()
-	while not Game.flag("done_c") and Time.get_ticks_msec() - t1 < 20000:
-		if _d.dead:
-			_end(2, "caught riding the belt out")
-			return false
-		await _tree.process_frame
-	if not Game.flag("done_c"):
-		_end(1, "rode the belt but branch C did not end (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return false
-	return true
-
-
-func _tear_test(part: Chapter1) -> void:
-	var t1 := Time.get_ticks_msec()
-	while not part.bags._inside and Time.get_ticks_msec() - t1 < 8000:
-		await _tree.process_frame
-	await _walk([_at(-17.0, -62.8), _at(-17.0, -50.5), _at(-19.5, -46.0)], 3.0)
-	_log("standing in the open in baggage claim")
-	var t0 := Time.get_ticks_msec()
-	while not _d.dead and Time.get_ticks_msec() - t0 < 30000:
-		await _tree.process_frame
-	if not _d.dead:
-		_end(1, "the tearing went by a player standing in the open")
-		return
-	_end(0, "the tearing had the player in the open")
-
-
-func _final(part: Chapter1) -> void:
-	var fin := part.final_part
-	await _obj("도망쳐라", 20.0)
-	await _shot("50_partition_open", 0.3)
-	await _walk([_at(-1.0, -7.0), _at(-1.0, -10.0)], 3.2)
-	var t0 := Time.get_ticks_msec()
-	while fin.fig == null and Time.get_ticks_msec() - t0 < 5000:
-		await _tree.process_frame
-	if fin.fig == null:
-		_end(1, "moving off did not bring it running")
-		return
-	_log("it is running, %.1f m behind" % _p.global_position.distance_to(fin.fig.global_position))
-	await _walk([_at(1.1, -11.0), _at(1.1, -26.0), _at(-1.5, -29.0)], 4.2)
-	var seen_at := -999.0
-	while _p.global_position.z > PartFinal.ARRIVED_Z - 0.5 and Time.get_ticks_msec() - t0 < 60000:
-		if _d.dead:
-			_end(2, "caught in the corridor after %d loops" % fin.loops)
-			return
-		_p.walk_to(Vector3(-1.5 if _p.global_position.z > -75.0 else 0.0, 0.05, _p.global_position.z - 3.0), 4.2)
-		await _tree.process_frame
-	if fin.loops != PartFinal.LOOPS:
-		_end(1, "the corridor came round %d times, not %d" % [fin.loops, PartFinal.LOOPS])
-		return
-	_log("through the corridor after %d loops, into the gate lounge" % fin.loops)
-	await _shot("51_gates", 0.3)
-	var t1 := Time.get_ticks_msec()
-	while world.terminal.gate0_parts == null and Time.get_ticks_msec() - t1 < 12000:
-		await _tree.process_frame
-	if world.terminal.gate0_parts == null:
-		_end(1, "Gate 0 never opened")
-		return
-	await _shot("52_gate0", 1.0)
-	await _walk([_at(0.0, -96.0), _at(0.0, -102.0), _at(0.0, -133.5)], 3.2)
-	if _p.global_position.z > -132.0:
-		_end(1, "could not walk the Gate 0 bridge (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
-		return
-	Engine.time_scale = 1.0
-	var t2 := Time.get_ticks_msec()
-	while not fin.ended and Time.get_ticks_msec() - t2 < 30000:
-		if _shots != "" and _p.global_position.distance_to(Prologue.START) < 1.0 and world.ui.fade_alpha() < 0.4:
-			await _shot("53_first_shot", 1.0)
-			break
-		await _tree.process_frame
-	while not fin.ended and Time.get_ticks_msec() - t2 < 30000:
-		await _tree.process_frame
-	if not fin.ended:
-		_end(1, "the ending never finished")
-		return
-	if _mode == "loop":
-		_log("the whole game played to the end; the game goes on")
-		return
-	_end(0, "ch1: the office, the corridor, the lounge, three branches, the check-in, the run, Gate 0, the first shot")
-
-
-func _look_shot(target: Vector3, name_text: String) -> void:
-	_p.look_at_point(target, 0.4)
-	await _wait(0.5)
-	await _shot(name_text, 0.4)
-
-
-# =========================================================================================
 ## The game (Shift1): the letter, the corridor at the lift (its doors shut behind you), round the corridors to the
 ## office's door, through it, and the supervisor's handover line by line. In `loop` mode it then leaves to the main
 ## menu (as the pause menu does).
@@ -1111,7 +180,7 @@ func _shift1() -> void:
 	Input.parse_input_event(tab0)
 	await _wait(0.4)
 	if world.ui.modal != "":
-		_end(1, "[Tab] opened '%s' before the guidelines were found" % world.ui.modal)
+		_end(1, "[Tab] opened '%s' before the file was handed over" % world.ui.modal)
 		return
 	await _shot("50b_todo", 0.0)
 	# the lift is dead: its call button beeps, you think it through, and two lines join the to-do list
@@ -1132,11 +201,12 @@ func _shift1() -> void:
 	if thought.size() != 2 or thought[0] != Shift1.LIFT_THOUGHT[0] or thought[1] != Shift1.LIFT_THOUGHT[1]:
 		_end(1, "pressing the dead lift's button should think %s (got %s)" % [Shift1.LIFT_THOUGHT, thought])
 		return
-	var want4: Array[String] = ["[ ] " + Shift1.TASK_FIND, "[ ] " + Shift1.TASK_TALK, "[ ] " + Shift1.TASK_POWER_FIND, "[ ] " + Shift1.TASK_POWER_ON]
-	if hud.task_lines() != want4:
-		_end(1, "after the dead lift the to-do list should read %s (got %s)" % [want4, hud.task_lines()])
+	# the dead lift's two steps are recorded, not on the to-do list (it stops at the uniform and the flashlight)
+	var want2: Array[String] = ["[ ] " + Shift1.TASK_FIND, "[ ] " + Shift1.TASK_TALK]
+	if hud.task_lines() != want2 or _d.tasks.get(Shift1.TASK_POWER_FIND) != false or _d.tasks.get(Shift1.TASK_POWER_ON) != false:
+		_end(1, "after the dead lift the to-do list should still read %s, the power steps only recorded (got %s, steps %s)" % [want2, hud.task_lines(), _d.tasks])
 		return
-	_log("the lift is dead; thought %s; to-do %s" % [thought, hud.task_lines()])
+	_log("the lift is dead; thought %s; to-do %s; steps %s" % [thought, hud.task_lines(), _d.tasks])
 	if _p.no_sprint:
 		_end(1, "you cannot run in the corridors ([SHIFT] should work there)")
 		return
@@ -1176,9 +246,11 @@ func _shift1() -> void:
 		_end(1, "the ticked line did not go, leaving '%s' (%s)" % [Shift1.TASK_TALK, _tl(hud)])
 		return
 	_log("to-do once in: %s" % [_tl(hud)])
-	# the supervisor at the deepest desk (the north arm's west end): [E] till he has said it all
+	# the supervisor in the CCTV room at its north console: up the lane west of the counter, east through the room's
+	# doorway (its west face, z -27.75), stand at his left; [E] till he has said it all
 	var boss := part.boss
-	await _walk([Vector3(-21.0, 0.05, -18.0), Vector3(-21.0, 0.05, -30.7), Vector3(-24.0, 0.05, -30.7)], 1.6)
+	await _walk([Vector3(-21.0, 0.05, -18.0), Vector3(-21.0, 0.05, -27.75), Vector3(-16.9, 0.05, -27.75),
+			Vector3(-16.4, 0.05, -26.95)], 1.6)
 	_p.look_at_point(boss.global_position + Vector3(0, 1.1, 0), 0.05)
 	await _wait(0.3)
 	if _p.current_interactable != boss.use:
@@ -1202,7 +274,16 @@ func _shift1() -> void:
 		if i == 5 and not _tl(hud).is_empty():
 			_end(1, "the to-do list is still up after its last line was ticked (%s)" % [_tl(hud)])
 			return
-		# the radio changes hands on its line: in your belongings, and a toast says so
+		# the file changes hands on its line ([Tab] opens it from then), the radio on its own
+		if i == OfficeNpc.FILE_LINE - 1 and Game.has_item("file"):
+			_end(1, "the file was handed over before its line")
+			return
+		if i == OfficeNpc.FILE_LINE:
+			if not Game.has_item("file") or not _has_toast("지침서 파일을 받았다") or _d.tab_opens != "guide":
+				_end(1, "no file (or no toast, or [Tab] still shut) on the file line (items %s, tab '%s')" % [Game.inventory, _d.tab_opens])
+				return
+			_log("the file handed over on: %s" % OfficeNpc.LINES[i])
+			await _shot("52a2_file", 0.0)
 		if i == OfficeNpc.RADIO_LINE - 1 and Game.has_item("radio"):
 			_end(1, "the radio was handed over before its line")
 			return
@@ -1226,6 +307,23 @@ func _shift1() -> void:
 		return
 	_log("to-do after the talk: %s" % [_tl(hud)])
 	await _shot("52c_tasks", 0.0)
+	# [Tab] opens the file now: its guidelines page empty (the guidelines are in the records room)
+	var tab1 := InputEventAction.new()
+	tab1.action = "tablet"
+	tab1.pressed = true
+	Input.parse_input_event(tab1)
+	await _wait(0.5)
+	var gv1: GuideView = world.ui._guide_art
+	if world.ui.modal != "guide" or gv1.page_kind() != "guide" or not gv1._rules.is_empty():
+		_end(1, "[Tab] should open the file with its guidelines page empty (modal '%s', %d rules)" % [world.ui.modal, gv1._rules.size()])
+		return
+	await _shot("52c2_file_empty", 0.2)
+	Input.parse_input_event(tab1)
+	await _wait(0.5)
+	if world.ui.modal != "":
+		_end(1, "[Tab] did not shut the file")
+		return
+	_log("[Tab] opens the file; no guidelines in it yet")
 	boss.use.interact()
 	await _wait(0.5)
 	Events.subtitle.disconnect(on_sub)
@@ -1238,7 +336,8 @@ func _shift1() -> void:
 		return
 	# changing locker 04 on the north arm's north wall: open it, [E] on the uniform, change
 	await _wait(0.4)
-	await _walk([Vector3(-21.3, 0.05, -30.6), Vector3(-19.6, 0.05, -30.15)], 1.4)
+	await _walk([Vector3(-16.9, 0.05, -27.75), Vector3(-20.6, 0.05, -27.75), Vector3(-21.0, 0.05, -30.6),
+			Vector3(-19.6, 0.05, -30.15)], 1.4)
 	var lk: Dictionary = t.sec_locker
 	_p.look_at_point((lk.use as Interactable).global_position, 0.05)
 	await _wait(0.3)
@@ -1265,6 +364,9 @@ func _shift1() -> void:
 			Vector3(-20.6, 0.05, -17.7), Vector3(-18.0, 0.05, -17.85)], 1.4)
 	_p.look_at_point(part._light_node.global_position + Vector3(0, 0.02, 0), 0.1)
 	await _wait(0.3)
+	var aim_t0 := Time.get_ticks_msec()       # (a slow drawn frame can leave the turn short of it: give it a moment)
+	while _p.current_interactable != part._light_use and Time.get_ticks_msec() - aim_t0 < 1500:
+		await _tree.process_frame
 	if _p.current_interactable != part._light_use:
 		var rq := PhysicsRayQueryParameters3D.create(_p.camera.global_position, _p.camera.global_position - _p.camera.global_basis.z * Player.INTERACT_RANGE, Geo.LAYER_WORLD | Geo.LAYER_INTERACT)
 		rq.exclude = [_p.get_rid()]
@@ -1281,8 +383,8 @@ func _shift1() -> void:
 		return
 	_p.toggle_flashlight(1)
 	await _wait(3.0)
-	if _tl(hud) != ["[ ] " + _plain(Shift1.TASK_GUIDE)] or not _has_toast("[F] 손전등"):
-		_end(1, "after the uniform and the flashlight the to-do list should read only '%s' (%s)" % [Shift1.TASK_GUIDE, _tl(hud)])
+	if not _tl(hud).is_empty() or hud._task_box.visible or _d.tasks.get(Shift1.TASK_GUIDE) != false or not _has_toast("[F] 손전등"):
+		_end(1, "after the uniform and the flashlight the to-do list should be gone, the guidelines only recorded (%s, steps %s)" % [_tl(hud), _d.tasks])
 		return
 	_log("flashlight found; to-do: %s" % [_tl(hud)])
 	await _shot("52g_light_on", 0.0)
@@ -1306,7 +408,7 @@ func _shift1() -> void:
 		_end(1, "the manager is not asleep on the bed once you have left the office")
 		return
 	_log("out in the corridor; the manager has gone to bed")
-	# round to the records room at E's end: its door, the third aisle, the folder on its shelf
+	# round to the records room at E's end: its door, up the third aisle into the desk's bay, the desk's top drawer
 	await _walk([hall.to_global(Vector3(-23.65, 0.05, -11.75)), hall.to_global(Vector3(-11.15, 0.05, -11.75)),
 			hall.to_global(Vector3(ArchiveRoom.DOOR_X, 0.05, -20.4))], 2.0)
 	var ad: Dictionary = hall.doors_by["자료실"]
@@ -1318,14 +420,41 @@ func _shift1() -> void:
 	await _shot("53a_archive_door", 0.0)
 	_p.current_interactable.interact()
 	await _wait(1.0)
-	var gx := ArchiveRoom.guide_xform()
+	# the face peeking out from behind the pallet rack at the back, seen from the doorway; gone once you come near
+	var peek := hall.find_child("Peeker", true, false) as Peeker
+	if peek == null or not peek.visible or Game.flag("peek_seen"):
+		_end(1, "no face peeking out at the back of the records room when its door opens")
+		return
+	_p.look_at_point(peek.global_position + Vector3(0, ArchiveRoom.PEEK_HEAD_Y, 0), 0.1)
+	await _wait(0.4)
+	await _shot("53a1_peek", 0.0)
 	var a3: float = ArchiveRoom.AISLES[2]
+	var dr := ArchiveRoom.guide_drawer
+	var stand := ArchiveRoom.GUIDE_STAND                           # before the south desk's right pedestal (its chair to the left)
 	await _walk([hall.to_global(Vector3(ArchiveRoom.DOOR_X, 0.05, -22.4)), hall.to_global(Vector3(a3, 0.05, -22.5)),
-			hall.to_global(Vector3(a3 + 0.15, 0.05, gx.origin.z))], 1.6)
-	_p.look_at_point(hall.to_global(gx * Vector3(0, Shift1.GUIDE_H * 0.5, 0)), 0.1)
+			hall.to_global(Vector3(a3, 0.05, -29.6)), hall.to_global(stand)], 1.6)
+	if not Game.flag("peek_seen") or (is_instance_valid(peek) and peek.visible):
+		_end(1, "the peeking face did not whip away when you came near it")
+		return
+	_log("the face peeked out at the back of the records room and whipped away as you came near")
+	if part._guide_use.collision_layer != 0:
+		_end(1, "the guidelines can be taken through the shut drawer")
+		return
+	_p.look_at_point(dr.interactable.global_position, 0.1)
+	await _wait(0.3)
+	if _p.current_interactable != dr.interactable:
+		_end(1, "the [E] ray does not reach the desk's top drawer (got '%s')" % (_p.current_interactable.prompt if _p.current_interactable else "nothing"))
+		return
+	await _shot("53a2_desk", 0.0)
+	_p.current_interactable.interact()
+	await _wait(0.8)
+	if not dr.is_open:
+		_end(1, "the desk's top drawer did not open")
+		return
+	_p.look_at_point(part._guide.global_position, 0.1)
 	await _wait(0.3)
 	if _p.current_interactable != part._guide_use:
-		_end(1, "the [E] ray does not reach the guidelines on their shelf (got '%s')" % (_p.current_interactable.prompt if _p.current_interactable else "nothing"))
+		_end(1, "the [E] ray does not reach the guidelines in the open drawer (got '%s')" % (_p.current_interactable.prompt if _p.current_interactable else "nothing"))
 		return
 	await _shot("53b_guide", 0.0)
 	_p.current_interactable.interact()
@@ -1334,22 +463,55 @@ func _shift1() -> void:
 		_end(1, "taking the guidelines did not finish the list (%s)" % [_tl(hud)])
 		return
 	_log("the guidelines taken; the to-do list is done")
-	if not _has_toast("[TAB] 지침서"):
-		_end(1, "no notice that [Tab] opens the guidelines")
+	if not _has_toast("지침서를 파일에 끼워"):
+		_end(1, "no notice that the guidelines went in the file")
 		return
-	# the manager comes running from your right and talks
+	# nobody comes in the records room now; out and back down E, and at its south end, where it turns into S, the
+	# manager comes running round the corner at you (the jump scare) and talks
+	await _wait(1.5)
+	if part._runner != null or not part.scare_armed:
+		_end(1, "the manager should be waiting round the corner, not in the records room (armed %s)" % part.scare_armed)
+		return
+	await _walk([hall.to_global(Vector3(a3, 0.05, -30.6)), hall.to_global(Vector3(a3, 0.05, -22.5)), hall.to_global(Vector3(ArchiveRoom.DOOR_X, 0.05, -22.4)),
+			hall.to_global(Vector3(ArchiveRoom.DOOR_X, 0.05, -20.4)), hall.to_global(Vector3(-11.15, 0.05, Shift1.SCARE_Z - 0.7))], 1.8)
+	if part.scared:
+		_end(1, "the manager came before the corner")
+		return
+	_p.walk_path([hall.to_global(Vector3(-11.15, 0.05, -12.4))], 2.2)
 	var t0 := Time.get_ticks_msec()
+	var hit_shot := false
+	var top := 0.0            # his fastest, and how fast he still was on the frame before he stood (no dead halt)
+	var last_cur := 0.0
+	var halt_from := -1.0
 	while Time.get_ticks_msec() - t0 < 12000 and not (part._runner and part._runner.talking):
+		if not _p.controls_enabled and _p.walking():
+			_p._walk_to = Vector3.INF          # (the sting took the controls: a player's hands come off the keys)
+			_p._walk_path.clear()
+		if part._runner:
+			var cur: float = part._runner._cur
+			top = maxf(top, cur)
+			if halt_from < 0.0 and last_cur > 0.0 and cur == 0.0:
+				halt_from = last_cur
+			last_cur = cur
+		if not hit_shot and part._runner and part._runner.position.distance_to(hall.to_local(_p.global_position)) < 1.4:
+			hit_shot = true
+			await _shot("53b2_scare", 0.0)
 		await _tree.process_frame
+	_log("the manager ran at up to %.1f m/s and was down to %.2f m/s when he stood" % [top, halt_from])
+	# (with --shots the brake is not judged: saving the shot stalls the game while the walk toward him goes on, so he has
+	# to stop short; headless runs measure it)
+	if top < 4.0 or (halt_from > 1.5 and _shots == ""):
+		_end(1, "the manager's charge: top %.1f m/s, still %.2f m/s when he stopped (should brake into the stop)" % [top, halt_from])
+		return
 	var runner := part._runner
-	if runner == null or not runner.talking:
-		_end(1, "the manager did not come running up and start talking")
+	if runner == null or not runner.talking or not part.scared:
+		_end(1, "the manager did not come round the corner at you and start talking")
 		return
 	var gap := Vector2(runner.global_position.x - _p.global_position.x, runner.global_position.z - _p.global_position.z).length()
 	if gap > 2.0:
 		_end(1, "the manager stopped %.1f m away (should be right by you)" % gap)
 		return
-	_log("the manager ran up (%.1f m away) and talks" % gap)
+	_log("the manager came round the corner at you (%.1f m away) and talks" % gap)
 	_p.look_at_point(runner.global_position + Vector3(0, 1.6, 0), 0.2)
 	await _wait(0.4)
 	await _shot("53c_manager", 0.0)
@@ -1369,14 +531,20 @@ func _shift1() -> void:
 	if runner.talking:
 		_end(1, "the manager's talk did not end")
 		return
+	# his talk over, he walks off toward the office (to bed)
+	await _wait(1.6)
+	if is_instance_valid(runner):
+		_p.look_at_point(runner.global_position + Vector3(0, 1.4, 0), 0.2)
+		await _wait(0.3)
+		await _shot("53c3_to_bed", 0.0)
 	# [Tab] opens the guidelines now (it did nothing before), and closes them
 	var tab := InputEventAction.new()
 	tab.action = "tablet"
 	tab.pressed = true
 	Input.parse_input_event(tab)
 	await _wait(0.5)
-	if world.ui.modal != "guide":
-		_end(1, "[Tab] did not open the guidelines (modal '%s')" % world.ui.modal)
+	if world.ui.modal != "guide" or (world.ui._guide_art as GuideView)._rules.is_empty():
+		_end(1, "[Tab] did not open the file with the guidelines in it (modal '%s')" % world.ui.modal)
 		return
 	await _shot("53d_guide_open", 0.2)
 	Input.parse_input_event(tab)
@@ -1420,58 +588,118 @@ func _shift1() -> void:
 		_end(1, "the right mouse button again did not put the camera away")
 		return
 	_log("right click takes the camera out and puts it away; left click took a shot")
-	# out of the records room and down E to the power room: its door ticks the first power line, the lift panel's
+	# the file turns: [Tab], then → to the photo log (the shot is in it), → to the other material, ← back; [Tab] shuts
+	var tab2 := InputEventAction.new()
+	tab2.action = "tablet"
+	tab2.pressed = true
+	Input.parse_input_event(tab2)
+	await _wait(0.5)
+	var gv: GuideView = world.ui._guide_art
+	if world.ui.modal != "guide" or gv.page_kind() != "guide":
+		_end(1, "[Tab] did not open the file on its guidelines (page %d)" % gv.page)
+		return
+	var key := func(action: String):
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = true
+		Input.parse_input_event(e)
+		var u := InputEventAction.new()
+		u.action = action
+		u.pressed = false
+		Input.parse_input_event(u)
+	key.call("move_right")
+	await _wait(0.5)
+	if gv.page_kind() != "photos" or Game.photos.size() < 1:
+		_end(1, "→ did not turn the file to its photo log (page %d, '%s')" % [gv.page, gv.page_kind()])
+		return
+	await _shot("53f_file_photos", 0.0)
+	key.call("move_right")
+	await _wait(0.5)
+	if gv.page_kind() != "materials":
+		_end(1, "→ again did not turn to the other material (page %d)" % gv.page)
+		return
+	await _shot("53g_file_material", 0.0)
+	key.call("move_right")
+	await _wait(0.3)
+	key.call("move_left")
+	await _wait(0.4)
+	if gv.page_kind() != "photos":
+		_end(1, "← did not turn back to the photo log (page %d)" % gv.page)
+		return
+	Input.parse_input_event(tab2)
+	await _wait(0.4)
+	if world.ui.modal != "":
+		_end(1, "[Tab] did not shut the file")
+		return
+	_log("the file turns: guidelines → photo log (%d shot) → material → back" % Game.photos.size())
+	# from the corner where he stopped you, back up E a step to the power room: its door ticks the first power line, the lift panel's
 	# handle the second
 	var power := hall.power_room
-	await _walk([hall.to_global(Vector3(a3, 0.05, -22.4)), hall.to_global(Vector3(ArchiveRoom.DOOR_X, 0.05, -22.4)),
-			hall.to_global(Vector3(ArchiveRoom.DOOR_X, 0.05, -20.0)), hall.to_global(Vector3(-11.1, 0.05, PowerRoom.DOOR_Z))], 2.0)
+	await _walk([hall.to_global(Vector3(PowerRoom.WALL_X - 1.05, 0.05, PowerRoom.DOOR_Z))], 2.0)
 	if not await _press((power.door.root as Node3D).global_position + Vector3(0, 1.1, 0), "문 열기"):
 		_end(1, "the [E] ray does not reach the power room's door")
 		return
 	await _wait(0.5)
-	if hud.task_lines() != ["[x] " + Shift1.TASK_POWER_FIND, "[ ] " + Shift1.TASK_POWER_ON]:
-		_end(1, "opening the power room's door did not tick '%s' (%s)" % [Shift1.TASK_POWER_FIND, hud.task_lines()])
+	if _d.tasks.get(Shift1.TASK_POWER_FIND) != true or _d.tasks.get(Shift1.TASK_POWER_ON) != false or not hud.task_lines().is_empty():
+		_end(1, "opening the power room's door did not record '%s' (to-do %s, steps %s)" % [Shift1.TASK_POWER_FIND, hud.task_lines(), _d.tasks])
 		return
 	await _shot("54a_power_door", 0.0)
-	await _walk([hall.to_global(Vector3(-9.3, 0.05, PowerRoom.DOOR_Z + 0.2)), hall.to_global(Vector3(-8.05, 0.05, PowerRoom.DOOR_Z))], 1.4)
+	await _walk([hall.to_global(Vector3(PowerRoom.WALL_X + 0.75, 0.05, PowerRoom.DOOR_Z + 0.2)), hall.to_global(Vector3(PowerRoom.WALL_X + 2.0, 0.05, PowerRoom.DOOR_Z))], 1.4)
 	await _shot("54b_power_room", 0.2)
+	# the handle goes up in a spray of sparks; you think the power is unstable (a subtitle of your own)
+	var power_thought: Array[String] = []
+	var on_power := func(kind: String, text: String, _dur: float):
+		if kind == "self":
+			power_thought.append(text)
+	Events.subtitle.connect(on_power)
 	if not await _press(power.lever_use.global_position, "승강기 전원 올리기"):
 		_end(1, "the [E] ray does not reach the lift panel's handle")
 		return
-	await _wait(0.9)
+	await _wait(0.12)
+	if power.find_children("*", "CPUParticles3D", true, false).is_empty():
+		_end(1, "no sparks off the lift panel as its handle went up")
+		return
+	await _shot("54b2_sparks", 0.0)
+	await _wait(0.8)
 	if not t.lift.powered or t.lift.locked or not part.lift_powered:
 		_end(1, "throwing the lift panel's handle did not give the lift its power back")
 		return
-	if hud.task_lines().size() != 1 or hud.task_lines()[0] != "[x] " + Shift1.TASK_POWER_ON:
-		_end(1, "powering the lift did not tick '%s' (%s)" % [Shift1.TASK_POWER_ON, hud.task_lines()])
+	if _d.tasks.get(Shift1.TASK_POWER_ON) != true or not hud.task_lines().is_empty():
+		_end(1, "powering the lift did not record '%s' (to-do %s, steps %s)" % [Shift1.TASK_POWER_ON, hud.task_lines(), _d.tasks])
 		return
-	_log("the lift has power; to-do %s" % [hud.task_lines()])
+	_log("the lift has power; steps %s" % [_d.tasks])
 	await _shot("54c_power_on", 0.0)
 	await _wait(2.2)
+	Events.subtitle.disconnect(on_power)
+	if not power_thought.has(Shift1.POWER_THOUGHT):
+		_end(1, "no thought that the power is unstable after the sparks (got %s)" % [power_thought])
+		return
+	_log("sparks off the panel; thought: %s" % Shift1.POWER_THOUGHT)
 	if hud._task_box.visible:
 		_end(1, "the to-do list is still up after its last line was ticked (%s)" % [hud.task_lines()])
 		return
 	# all the way back round to the lift
-	await _walk([hall.to_global(Vector3(-9.3, 0.05, PowerRoom.DOOR_Z + 0.2)), hall.to_global(Vector3(-11.1, 0.05, PowerRoom.DOOR_Z)),
+	await _walk([hall.to_global(Vector3(PowerRoom.WALL_X + 0.75, 0.05, PowerRoom.DOOR_Z + 0.2)), hall.to_global(Vector3(PowerRoom.WALL_X - 1.05, 0.05, PowerRoom.DOOR_Z)),
 			hall.to_global(Vector3(-11.15, 0.05, -11.75)), hall.to_global(Vector3(-23.65, 0.05, -11.75)),
 			hall.to_global(Vector3(-23.65, 0.05, -24.75)), hall.to_global(Vector3(-36.1, 0.05, -24.75)),
 			hall.to_global(ServiceHall.FAR + Vector3(-0.4, 0.05, -1.6))], 2.4)
+	# by now the manager has walked off to the office and lies asleep on the night-duty room's bed
+	if part._runner != null or part.boss == null or not part.boss.asleep:
+		_end(1, "after the camera the manager should have gone to bed (runner %s, asleep %s)" % [part._runner, part.boss.asleep if part.boss else false])
+		return
+	_log("the manager has gone into the office and lies asleep in the night-duty room")
 	if not await _lift_ride(part, true):
 		return
 	if _mode == "loop":
-		_log("the prologue is over; on to the title")
+		_log("the prologue is over; straight on into the lift")
 		Game.finish_shift1()
 		return
 	_end(0, "shift1: the letter, the dead lift, the corridors, the office's door, the handover, the camera, the power room, the breakdown, passed out")
 
 
-## The to-do list without the two power lines (they stay up from the start until the power room).
+## The to-do list as shown (since 2026-12-11 only the office, the manager, the uniform and the flashlight ever are).
 func _tl(hud: Hud) -> Array[String]:
-	var out: Array[String] = []
-	for l: String in hud.task_lines():
-		if not l.ends_with(Shift1.TASK_POWER_FIND) and not l.ends_with(Shift1.TASK_POWER_ON):
-			out.append(l)
-	return out
+	return hud.task_lines()
 
 
 ## Calls the lift (at 4F, with power), steps in, presses 1: it breaks down RIDE_BREAK s in (red light, alarm, the floor
@@ -1508,7 +736,7 @@ func _lift_ride(part: Shift1, escape: bool) -> bool:
 	var secs := (Time.get_ticks_msec() - t1) / 1000.0
 	await _wait(0.5)
 	var lamp: OmniLight3D = lift.cars[0].lights[0]
-	var shown: String = (lift.cars[0].screen[0] as Label3D).text
+	var shown: String = (lift.cars[0].screen as Lift.Led).text
 	if lamp.light_color.g > 0.2 or not part._siren or not part._siren.playing or shown in ["3", "4", "1"]:
 		_end(1, "the breakdown is not red / has no alarm / shows a real floor (light %s, siren %s, screen '%s')" % [lamp.light_color, part._siren, shown])
 		return false
@@ -1520,17 +748,48 @@ func _lift_ride(part: Shift1, escape: bool) -> bool:
 	_p.look_at_point((esc.root as Node3D).global_position, 0.3)
 	await _wait(0.5)
 	await _shot("55c_escape_box", 0.0)
-	for k in Shift1.LATCH_TURNS:
-		if not await _press((esc.lock_use as Node3D).global_position, "잠금 풀기"):
-			_end(1, "the [E] ray does not reach the escape box's latch (turn %d)" % (k + 1))
-			return false
-		await _wait(0.35)
-	await _wait(0.4)
-	if not part.lid_open:
-		_end(1, "%d turns did not open the escape box (turns %d)" % [Shift1.LATCH_TURNS, part.latch_turns])
+	# the glass first with bare hands: it only knocks, and you think it will not break
+	var bare: Array[String] = []
+	var on_bare := func(kind: String, text: String, _dur: float):
+		if kind == "self":
+			bare.append(text)
+	Events.subtitle.connect(on_bare)
+	if not await _press((esc.glass_use as Node3D).global_position, "유리 깨기"):
+		Events.subtitle.disconnect(on_bare)
 		return false
-	await _shot("55d_box_open", 0.0)
-	if not await _press((esc.lever_use as Node3D).global_position, "레버 당기기"):
+	await _wait(0.5)
+	Events.subtitle.disconnect(on_bare)
+	if part.glass_broken or not (esc.glass as Node3D).visible or bare != [Shift1.BARE_THOUGHT]:
+		_end(1, "the escape box's glass with no hammer: it should only knock and think %s (broken %s, thoughts %s)" % [Shift1.BARE_THOUGHT, part.glass_broken, bare])
+		return false
+	# the hammer out of its clip
+	if not await _press((esc.hammer_use as Node3D).global_position, "비상 망치 집기"):
+		return false
+	await _wait(0.4)
+	if not Game.has_item("hammer") or (esc.hammer as Node3D).visible or not _has_toast("비상 망치를 챙겼다"):
+		_end(1, "taking the escape hammer: no item / still in its clip / no toast (item %s)" % Game.has_item("hammer"))
+		return false
+	await _shot("55d_hammer", 0.0)
+	# the glass with it: two blows, cracked by the first, gone with the second
+	if not await _press((esc.glass_use as Node3D).global_position, "망치로 유리 깨기"):
+		return false
+	var cracked := false
+	var t3 := Time.get_ticks_msec()
+	while not part.glass_broken and Time.get_ticks_msec() - t3 < 8000:
+		await _tree.process_frame
+		if (esc.crack as Node3D).visible and (esc.glass as Node3D).visible and not cracked:
+			cracked = true
+			await _shot("55e_cracked", 0.0)
+	if not part.glass_broken or not cracked or (esc.glass as Node3D).visible or not (esc.teeth as Node3D).visible:
+		_end(1, "the hammer did not crack and then break the escape box's glass (cracked %s, broken %s)" % [cracked, part.glass_broken])
+		return false
+	if _p.cutscene or not _p.controls_enabled:
+		_end(1, "the controls did not come back after the swing")
+		return false
+	_log("the glass broken %.1f s into the breakdown" % part.emergency_t)
+	await _wait(0.6)
+	await _shot("55f_glass_broken", 0.0)
+	if not await _press((esc.lever_use as Node3D).global_position, "레버 내리기"):
 		_end(1, "the [E] ray does not reach the escape lever")
 		return false
 	var t2 := Time.get_ticks_msec()
@@ -1544,7 +803,7 @@ func _lift_ride(part: Shift1, escape: bool) -> bool:
 
 
 ## After the prologue (Wake): you come round on the lift's floor, its doors open by themselves, you get up; the car
-## is still red, the corridors dark with a green glow and fog on the floor. Walk out.
+## is still red, the corridors dark but for a few battens far apart, fog on the floor. Walk out.
 func _wake() -> void:
 	var part := _d.part as Wake
 	var t: Terminal = world.terminal
@@ -1560,6 +819,12 @@ func _wake() -> void:
 	if not t.lift.is_inside(0) or _p.view_drop > 0.01 or not _p.controls_enabled:
 		_end(1, "not up on your feet in the car (view_drop %.2f)" % _p.view_drop)
 		return
+	# the music the user gave for this, quietly under it all once the doors are open
+	var mus: AudioStreamPlayer = Snd._music
+	if not mus.playing or mus.stream != Snd.stream(Wake.BGM):
+		_end(1, "the music should be playing once the lift's doors are open (%s)" % [mus.stream.resource_path if mus.stream else "none"])
+		return
+	_log("music under the corridors: %s at %.1f dB" % [Wake.BGM, mus.volume_db])
 	if (t.lift.cars[0].lights[0] as OmniLight3D).light_color.g > 0.2 or hall.zone.is_on:
 		_end(1, "the car should still be red and the corridors dark")
 		return
@@ -1571,12 +836,14 @@ func _wake() -> void:
 	if not office_red:
 		_end(1, "the office's lights should be on and red")
 		return
-	for id: String in ["radio", "flashlight", "guide", "camera"]:
+	for id: String in ["file", "radio", "flashlight", "guide", "camera"]:
 		if not Game.has_item(id):
 			_end(1, "lost '%s' between the prologue and waking (items %s)" % [id, Game.inventory])
 			return
 	_log("came round; the doors open on the dark corridor")
 	await _shot("61_awake", 0.2)
+	if not await _wake_call(part):
+		return
 	await _walk([hall.to_global(ServiceHall.FAR + Vector3(0, 0.05, -1.0)), hall.to_global(ServiceHall.FAR + Vector3(0, 0.05, -4.0))], 1.4)
 	if not hall.contains(_p.global_position) or t.lift.is_inside(0):
 		_end(1, "could not walk out of the lift into the corridor")
@@ -1594,11 +861,35 @@ func _wake() -> void:
 		_p.look_at_point(hall.to_global(Vector3(-18.0, 1.3, -19.7)), 0.2)
 		await _wait(1.0)
 		await _shot("64_office_window", 0.0)
-	if _mode == "loop":
-		_log("woke up in the lift; back to the main menu")
-		Game.go_menu()
+		# the office's red leaking out: up W past its door and windows; then down N toward the corner from the west
+		_p.teleport(Transform3D(Basis.IDENTITY, hall.to_global(Vector3(-23.9, 0.05, -12.0))))
+		_p.look_at_point(hall.to_global(Vector3(-23.4, 1.2, -24.0)), 0.2)
+		await _wait(1.0)
+		await _shot("65_red_spill_w", 0.0)
+		_p.teleport(Transform3D(Basis.IDENTITY, hall.to_global(Vector3(-23.9, 0.05, -21.0))))
+		_p.look_at_point(hall.to_global(Vector3(-22.9, 2.0, -15.0)), 0.2)
+		await _wait(1.0)
+		await _shot("65b_office_sign", 0.0)
+		_p.teleport(Transform3D(Basis(Vector3.UP, -PI / 2), hall.to_global(Vector3(-34.0, 0.05, -24.75))))
+		_p.look_at_point(hall.to_global(Vector3(-24.0, 1.2, -24.75)), 0.2)
+		await _wait(1.0)
+		await _shot("66_red_spill_n", 0.0)
+		# the stair hall off W's south end: dark and fogged like the corridors (from W, then on its 4F landing)
+		_p.teleport(Transform3D(Basis(Vector3.UP, PI), hall.to_global(Vector3(-23.65, 0.05, -15.5))))
+		_p.look_at_point(hall.to_global(StairCore.hall_of(Vector3(-0.5, 0.9, -3.5))), 0.2)
+		await _wait(1.0)
+		await _shot("67_stairs_from_w", 0.0)
+		_p.teleport(Transform3D(Basis.IDENTITY, hall.to_global(StairCore.hall_of(Vector3(-1.65, 0.05, -0.4)))))
+		_p.look_at_point(hall.to_global(StairCore.hall_of(Vector3(1.8, -1.2, -5.5))), 0.2)
+		await _wait(1.0)
+		await _shot("68_stairs_landing", 0.0)
+	_log("woke up in the lift; out into the dark corridor")
+	# the office opens; the stairs' gate padlocked: the hammer breaks it; down the stairs to B1
+	if not await _stairs_gate():
 		return
-	_end(0, "wake: came round in the lift, the doors open, out into the dark corridor")
+	if not await _descend():
+		return
+	await _baggage()
 
 
 ## From the checkpoint before the ride (`--chapter shift1 --checkpoint lift`): `lift` rides, escapes and passes out;
@@ -1636,3 +927,854 @@ func _shift1_lift() -> void:
 	_log("the minute ran out: the car falls")
 	await _shot("56_fall", 0.0)
 	Engine.set_meta("liftfail_restarted", true)
+
+
+## The manager's call once you are up (Wake._call): he asks where you are (he is on 4F and cannot see you), two replies
+## come up (Wake.REPLIES); the test answers with a real number key (`--reply 2` for the second, else the first), checks
+## your line goes out on the radio, he answers that reply and ends on the stairs to B1, and the to-do list gets the way
+## down. The controls stay yours all the while.
+func _wake_call(part: Wake) -> bool:
+	var hud: Hud = _d.ui.hud
+	var args := OS.get_cmdline_user_args()
+	var ri := args.find("--reply")
+	var pick := 1 if ri >= 0 and ri + 1 < args.size() and args[ri + 1] == "2" else 0
+	var subs: Array = []
+	var on_sub := func(kind: String, text: String, _dur: float) -> void: subs.append([kind, text])
+	Events.subtitle.connect(on_sub)
+	var t0 := Time.get_ticks_msec()
+	while not hud.choice_open() and Time.get_ticks_msec() - t0 < 25000:
+		await _tree.process_frame
+	if not hud.choice_open():
+		Events.subtitle.disconnect(on_sub)
+		_end(1, "the manager's call never offered a reply (subtitles %s)" % [subs])
+		return false
+	for s: String in Wake.CALL_LINES:
+		if not subs.has(["radio", "관리자|" + s]):
+			Events.subtitle.disconnect(on_sub)
+			_end(1, "the call did not say '%s' before the replies (%s)" % [s, subs])
+			return false
+	if hud.choice_options() != Wake.REPLIES:
+		Events.subtitle.disconnect(on_sub)
+		_end(1, "the replies on offer are %s, not %s" % [hud.choice_options(), Wake.REPLIES])
+		return false
+	if not _p.controls_enabled or _p.cutscene:
+		Events.subtitle.disconnect(on_sub)
+		_end(1, "the replies took the controls away")
+		return false
+	await _shot("61b_call_reply", 0.4)
+	# answer with the number key, through GameUI like a player
+	var key := InputEventKey.new()
+	key.keycode = KEY_1 + pick
+	key.physical_keycode = key.keycode
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _tree.process_frame
+	var up := key.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	t0 = Time.get_ticks_msec()
+	while not part.call_over and Time.get_ticks_msec() - t0 < 40000:
+		await _tree.process_frame
+	Events.subtitle.disconnect(on_sub)
+	if part.replied != pick or not part.call_over:
+		_end(1, "the reply did not go through (replied %d, wanted %d, call over %s)" % [part.replied, pick, part.call_over])
+		return false
+	var want: Array = [["radio", "나|" + str(Wake.REPLIES[pick])]]
+	for s: String in Wake.AFTER_REPLY[pick] + Wake.CALL_END:
+		want.append(["radio", "관리자|" + s])
+	var at := subs.find(want[0])
+	if at < 0 or subs.slice(at, at + want.size()) != want:
+		_end(1, "after the reply the radio said %s, wanted %s" % [subs.slice(maxi(at, 0)), want])
+		return false
+	if _d.tasks.get(Wake.TASK_DOWN) != false or not _tl(hud).is_empty():
+		_end(1, "'%s' should be recorded, not shown (to-do %s, steps %s)" % [Wake.TASK_DOWN, _tl(hud), _d.tasks])
+		return false
+	_log("the manager's call: replied '%s'; he sends you down the stairs" % Wake.REPLIES[pick])
+	await _shot("61c_call_over", 0.2)
+	return true
+
+
+# =========================================================================================
+## Wake goes on (the office opens as it is, B1 is all the way down the stairs): the car's escape box is as you left it
+## (the glass on the floor, the lever down, the hammer gone from its clip — it is in your hands); the office's door
+## opens; the 4F gate's combination padlock (user, 2026-12-13: "4자릿수를 맞춰야 열리는걸로") holds on the numbers it
+## came with, and turned to Wake.CODE it opens and the gate swings open.
+func _stairs_gate() -> bool:
+	var part := _d.part as Wake
+	var t: Terminal = world.terminal
+	var hall := t.service_hall
+	_p.toggle_flashlight(1)                              # (dark on the 4th floor: a player would have it on)
+	var esc: Dictionary = t.lift.cars[0].escape
+	if not esc.broken or (esc.glass as Node3D).visible or (esc.hammer as Node3D).visible or (esc.lever as Node3D).rotation.x < 1.0:
+		_end(1, "the car's escape box is not as the prologue left it (broken %s, hammer in its clip %s)" % [esc.broken, (esc.hammer as Node3D).visible])
+		return false
+	if not Game.has_item("hammer") or Game.has_item("key_stairs"):
+		_end(1, "after the prologue you should carry the escape hammer and no stairs key (items %s)" % [Game.inventory])
+		return false
+	if not await _crouch_check():
+		return false
+	# ---- the office's door opens as it is
+	var ez := Terminal.SEC_ENTRY_Z
+	_p.teleport(Transform3D(Basis(Vector3.UP, PI), hall.to_global(Vector3(-23.65, 0.05, ez + 2.5))))
+	await _wait(0.4)
+	await _walk([hall.to_global(Vector3(-23.65, 0.05, ez))], 1.4)
+	if not await _press((hall.entry.root as Node3D).global_position + Vector3(0, 1.1, 0), "문 열기"):
+		return false
+	await _wait(1.4)
+	if not part.office_door.is_open:
+		_end(1, "the office's door did not open")
+		return false
+	await _walk([hall.to_global(Vector3(-21.4, 0.05, ez))], 1.4)
+	await _wait(0.3)
+	if not part.in_office or _p.global_position.x < -22.4 or absf(_p.global_position.y) > 0.3:
+		_end(1, "through the office's door but not in the office (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
+		return false
+	_log("the office's door opens; in")
+	# ---- the gate at 4F: the hammer on its padlock
+	var st := func(v: Vector3) -> Vector3: return hall.to_global(StairCore.hall_of(v))
+	var gate: Dictionary = hall.stair_gates[0]
+	var w_x := (ServiceHall.HALLS.w as Rect2).get_center().x
+	var gap_x := (StairCore.OPEN[0] + StairCore.OPEN[1]) * 0.5
+	var land_z := (StairCore.GATE_Z + StairCore.ZS) * 0.5
+	var west := (StairCore.X0 + StairCore.WELL[0]) * 0.5
+	_p.teleport(Transform3D(Basis(Vector3.UP, PI), hall.to_global(Vector3(w_x, 0.05, -13.5))))
+	await _wait(0.3)
+	await _walk([st.call(Vector3(gap_x, 0, land_z)), st.call(Vector3(west, 0, land_z))], 1.6)
+	_p.look_at_point((gate.lock as Node3D).global_position, 0.3)
+	await _wait(0.5)
+	await _shot("70_gate_locked", 0.0)
+	if gate.open or (gate.block as StaticBody3D).collision_layer == 0:
+		_end(1, "the stairs' gate is open before its padlock")
+		return false
+	# the combination padlock: [E] brings it up close; a pull on the numbers it came with holds and, left like that, you
+	# think so; turned to Wake.CODE with the keys and pulled, it springs open and the gate with it
+	var ui: GameUI = world.ui
+	var act := func(action: String):
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = true
+		Input.parse_input_event(e)
+		var u := InputEventAction.new()
+		u.action = action
+		u.pressed = false
+		Input.parse_input_event(u)
+	var said: Array[String] = []
+	var on_self := func(kind: String, text: String, _dur: float):
+		if kind == "self":
+			said.append(text)
+	Events.subtitle.connect(on_self)
+	if not await _press((gate.use as Interactable).global_position, "자물쇠 열기"):
+		return false
+	await _wait(0.5)
+	var start := ""
+	for v in StairCore.LOCK_START:
+		start += str(v)
+	if ui.modal != "combo" or ui.combo.setting() != start:
+		_end(1, "[E] on the padlock did not bring it up with its starting numbers (modal '%s', %s)" % [ui.modal, ui.combo.setting()])
+		return false
+	await _shot("71_gate_lock", 0.0)
+	act.call("ui_accept")
+	await _wait(0.4)
+	if ui.combo.is_open or gate.open:
+		_end(1, "the padlock opened on the wrong numbers")
+		return false
+	act.call("pause")
+	await _wait(0.5)
+	if ui.modal != "" or not said.has(Wake.WRONG_THOUGHT):
+		_end(1, "ESC did not put the padlock down with the wrong-number thought (modal '%s', thoughts %s)" % [ui.modal, said])
+		return false
+	_log("the padlock holds on the wrong numbers")
+	if not await _press((gate.use as Interactable).global_position, "자물쇠 열기"):
+		return false
+	await _wait(0.5)
+	for i in 4:
+		var guard := 0
+		while ui.combo.sel != i and guard < 8:
+			act.call("move_back")
+			await _tree.process_frame
+			guard += 1
+		while ui.combo.digits[i] != int(Wake.CODE[i]) and guard < 30:
+			act.call("move_right")
+			await _tree.process_frame
+			guard += 1
+	await _wait(0.5)
+	await _shot("71b_gate_code", 0.0)
+	if ui.combo.setting() != Wake.CODE:
+		_end(1, "the keys did not turn the wheels to %s (%s)" % [Wake.CODE, ui.combo.setting()])
+		return false
+	act.call("ui_accept")
+	await _wait(1.4)
+	Events.subtitle.disconnect(on_self)
+	if not part.gate_open or not gate.open or ui.modal != "":
+		_end(1, "the right numbers did not open the padlock and the gate (open %s, modal '%s')" % [gate.open, ui.modal])
+		return false
+	if _p.cutscene or not _p.controls_enabled:
+		_end(1, "after the gate: the controls should be yours (cutscene %s)" % _p.cutscene)
+		return false
+	await _wait(4.8)                                      # (the leaf swings to the creak's clunk)
+	if (gate.block as StaticBody3D).collision_layer != 0:
+		_end(1, "the gate's leaf still blocks the way after it swung open")
+		return false
+	_p.look_at_point(st.call(Vector3(west, -1.5, StairCore.LAND_N - 2.5)), 0.3)
+	await _wait(0.8)
+	await _shot("72_gate_open", 0.0)
+	_log("the padlock's numbers open it; the gate swings open")
+	return true
+
+
+## Crouching (user, 2026-12-08: "crtl로 웅크리는 기능도 넣어줘"), in the W corridor: held, the eyes come down and you
+## creep (no running); let go under something low (a test slab at 1.3 m) and you stay down; it gone, you stand up.
+func _crouch_check() -> bool:
+	var hall: ServiceHall = world.terminal.service_hall
+	_p.teleport(Transform3D(Basis.IDENTITY, hall.to_global(Vector3(-23.65, 0.05, Terminal.SEC_ENTRY_Z + 3.0))))   # (up W, toward the office door)
+	await _wait(0.4)
+	var stand_eye := _p.head.position.y
+	Input.action_press("crouch")
+	await _wait(0.6)
+	if not _p.crouching or _p.head.position.y > stand_eye - Player.CROUCH_DROP + 0.05:
+		Input.action_release("crouch")
+		_end(1, "holding the crouch key did not bring the eyes down (crouching %s, eye %.2f, standing %.2f)" % [_p.crouching, _p.head.position.y, stand_eye])
+		return false
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _wait(1.0)
+	var v := _p.horizontal_speed()
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await _wait(0.4)
+	if v > Player.CROUCH_SPEED + 0.1 or v < 0.5:
+		Input.action_release("crouch")
+		_end(1, "crouched with sprint held you should creep at %.1f m/s (went %.2f)" % [Player.CROUCH_SPEED, v])
+		return false
+	# something low over you: you stay down until it is gone
+	var slab := StaticBody3D.new()
+	slab.collision_layer = Geo.LAYER_WORLD
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(1.2, 0.2, 1.2)
+	cs.shape = bx
+	slab.add_child(cs)
+	world.add_child(slab)
+	slab.global_position = _p.global_position + Vector3(0, 1.4, 0)
+	Input.action_release("crouch")
+	await _wait(0.6)
+	var held_down := _p.crouching
+	slab.queue_free()
+	await _wait(0.8)
+	if not held_down or _p.crouching or absf(_p.head.position.y - stand_eye) > 0.05:
+		_end(1, "under something low you should stay down, and stand up once it is gone (down %s, still crouching %s, eye %.2f)" % [held_down, _p.crouching, _p.head.position.y])
+		return false
+	_log("crouch: eyes down %.2f m, %.2f m/s with sprint held, kept down under a slab, up once clear" % [Player.CROUCH_DROP, v])
+	return true
+
+
+## Down the stairs from 4F to B1 (both flights of every floor), open B1's door and step through — straight into the
+## baggage hall (carried through the doorway, no room between two doors): BaggageStory has taken over.
+func _descend() -> bool:
+	var t: Terminal = world.terminal
+	var hall := t.service_hall
+	var st := func(v: Vector3) -> Vector3: return hall.to_global(StairCore.hall_of(v))
+	var west := (StairCore.X0 + StairCore.WELL[0]) * 0.5
+	var east := (StairCore.WELL[1] + StairCore.X1) * 0.5
+	var land_z := (StairCore.LAND_N + StairCore.ZS) * 0.5
+	var mid_z := (StairCore.ZN + StairCore.MID_S) * 0.5
+	var route := []
+	for k in StairCore.FLOORS:
+		route.append(st.call(Vector3(west, 0, StairCore.LAND_N + 0.2)))
+		route.append(st.call(Vector3(west, 0, mid_z)))
+		route.append(st.call(Vector3(east, 0, mid_z)))
+		route.append(st.call(Vector3(east, 0, land_z)))
+		if k == 1 and _shots != "":
+			await _walk(route, 2.2)
+			route = []
+			_p.look_at_point(st.call(Vector3(StairCore.DOOR_X, -2.0 * StairCore.FLOOR_H + 1.2, StairCore.ZS)), 0.3)
+			await _wait(0.8)
+			await _shot("76_stairs_2f", 0.0)
+	route.append(st.call(Vector3(StairCore.DOOR_X, 0, StairCore.ZS - 0.5)))
+	await _walk(route, 2.2)
+	var q := hall.to_local(_p.global_position)
+	if absf(q.y - StairCore.BOTTOM) > 0.25:
+		_end(1, "could not walk down the stairs to B1 (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+		return false
+	_log("down the stairs to B1")
+	_p.look_at_point(st.call(Vector3(StairCore.DOOR_X - 0.6, StairCore.BOTTOM + 1.5, StairCore.ZS)), 0.3)
+	await _wait(0.8)
+	await _shot("77_b1_landing", 0.0)
+	var sd: StairCore = t.stairs
+	if not await _press((sd.sides[0].door.use as Interactable).global_position, "문 열기"):
+		return false
+	await _wait(0.9)
+	if not sd.is_open:
+		_end(1, "the B1 door did not open")
+		return false
+	# (the door opens straight onto the hall: no room between two doors)
+	var f0 := sd.frame(0)
+	_p.look_at_point(f0 * Vector3(0, 1.5, 4.0), 0.2)
+	await _wait(0.7)
+	await _shot("78_b1_door_open", 0.0)
+	await _walk([f0 * Vector3(0, 0.05, 1.2)], 1.4)
+	var t0 := Time.get_ticks_msec()
+	while sd.side != 1 and Time.get_ticks_msec() - t0 < 4000:
+		await _tree.process_frame
+	if sd.side != 1 or not BaggageHall.in_hall(_p.global_position):
+		_end(1, "stepping through the B1 door did not carry you into the hall (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
+		return false
+	await _wait(0.4)
+	if not (_d.part is BaggageStory) or Game.chapter != "baggage":
+		_end(1, "through the B1 door but BaggageStory did not take over (chapter '%s')" % Game.chapter)
+		return false
+	var f1 := sd.frame(1)
+	await _walk([f1 * Vector3(0, 0.05, 2.0)], 1.4)
+	if not BaggageHall.in_hall(_p.global_position):
+		_end(1, "could not walk on into the baggage hall (at %s)" % str(_p.global_position.snapped(Vector3.ONE * 0.1)))
+		return false
+	_p.look_at_point(f1 * Vector3(0, 1.5, 6.0), 0.2)
+	await _wait(0.6)
+	await _shot("78b_in_hall", 0.0)
+	_log("through the B1 door straight into the baggage hall; BaggageStory from here")
+	return true
+
+
+func _baggage_entry() -> void:
+	if Engine.has_meta("ntt_caught"):
+		Engine.remove_meta("ntt_caught")
+		await _wait(2.0)
+		var part := _d.part as BaggageStory
+		if Game.checkpoint != "ntt" or part == null or part.ntt.global_position.distance_to(part.store.to_global(BagStore.HEAP_AT + Vector3(0, 0, -1.0))) > 0.5:
+			_end(1, "after being caught the game did not start again where the thing woke (checkpoint '%s')" % Game.checkpoint)
+			return
+		_end(0, "caught: black, a scream; back where the thing woke")
+		return
+	if _mode == "caught":
+		await _ntt_caught()
+		return
+	await _baggage()
+
+
+## B1 from the stairs (BaggageStory, the user's five steps of 2026-12-12): in by the stairs' door, which then stays
+## locked; the radio; the storage room locked; LINE 2's dead station; the control room by its door (the work order, the
+## scanner, the LINE POWER panel); start; the order's five bags scanned one at a time (the readouts, the thoughts); the
+## bag nobody checked in (alarm, jam, its tag, a photo), stopped (gone once unseen); the 1987 record from the printer
+## (the camera on the storage door shows someone); the line starts by itself and trips; what is caught pulled out (41
+## tags); the station refuses; the MCC cabinet (its note, a wrong code, 0217, the breaker); restart; the storage room
+## opens by itself; the mop; the stains (the log and the old camera's photos on the way); the last one wakes the thing
+## (still while seen, moving while not); out of the room the door slams on it; the report; the vent's grille falls; in
+## crouched (it will not let you stand), down the duct to the shaft. Long walks are carried (the lift test walks the
+## hall); every [E] goes through the player's own ray.
+func _baggage() -> void:
+	var part := _d.part as BaggageStory
+	var t: Terminal = world.terminal
+	var bh := t.baggage_hall
+	var lift := t.lift
+	var hud: Hud = world.ui.hud
+	var line: BhsLine = bh.lines[BaggageStory.LINE_I]
+	var store := part.store
+	# (B1's steps are recorded, not shown: StoryDirector.tasks)
+	var has_task := func(s: String) -> bool:
+		return _d.tasks.has(s)
+	var ticked := func(s: String) -> bool:
+		return bool(_d.tasks.get(s, false))
+	var thoughts: Array[String] = []
+	Events.subtitle.connect(func(kind: String, text: String, _dur: float) -> void:
+		if kind == "self":
+			thoughts.append(text))
+	var close_doc := func() -> void:
+		var t0 := Time.get_ticks_msec()
+		while world.ui.modal == "" and Time.get_ticks_msec() - t0 < 3000:
+			await _tree.process_frame
+		await _wait(0.5)
+		world.ui.close_all()
+		await _wait(0.4)
+	var wait_modal := func(ms: int) -> void:
+		var t0 := Time.get_ticks_msec()
+		while world.ui.modal == "" and Time.get_ticks_msec() - t0 < ms:
+			await _tree.process_frame
+	var bl := func(x: float, y: float, z: float) -> Vector3: return bh.to_global(Vector3(x, y, z))
+	var face := func(p: Vector3) -> void:
+		_p.look_at_point(p, 0.05)
+		await _wait(0.25)
+	var stand := func(local: Vector3, yaw: float) -> void:
+		_p.teleport(Transform3D(Basis(Vector3.UP, yaw), bh.to_global(Vector3(local.x, 0.05, local.z))))
+		await _wait(0.5)
+	var click := func(button: MouseButton):
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = true
+		Input.parse_input_event(e)
+		var u := InputEventMouseButton.new()
+		u.button_index = button
+		u.pressed = false
+		Input.parse_input_event(u)
+	# ---- arrival: in by the stairs' door in the hall's south wall, the radio, no orders from it
+	var t0 := Time.get_ticks_msec()
+	while not has_task.call(BaggageStory.TASK_ORDER) and Time.get_ticks_msec() - t0 < 60000:
+		await _tree.process_frame
+	if not has_task.call(BaggageStory.TASK_ORDER):
+		_end(1, "at B1 the radio never ended in the thought of the control room's terminal (%s)" % [_d.tasks])
+		return
+	if lift.powered or not BaggageHall.in_hall(_p.global_position):
+		_end(1, "at B1 you should be in the hall by the stairs' door, the lift dead (powered %s, at %s)" % [lift.powered, _p.global_position.snapped(Vector3.ONE * 0.1)])
+		return
+	if not hud.task_lines().is_empty() or hud._task_box.visible:
+		_end(1, "at B1 the to-do list should not be on screen (%s)" % [hud.task_lines()])
+		return
+	if not thoughts.any(func(s): return s.begins_with("……관제실 단말기부터")):
+		_end(1, "after the radio no thought of the control room's terminal (%s)" % [thoughts])
+		return
+	_log("at B1 by the stairs' door, the lift dead; the radio gave no orders")
+	await _shot("71_b1_arrive", 0.0)
+	# the stairs' door behind you: locked now
+	var sd: StairCore = t.stairs
+	var f1 := sd.frame(1)
+	_p.teleport(Transform3D(f1.basis, f1 * Vector3(0, 0.05, 1.1)))
+	await _wait(0.5)
+	if not await _press((sd.sides[1].door.use as Interactable).global_position, "문 열기"):
+		return
+	await _wait(1.0)
+	if sd.is_open or not thoughts.has("잠겨있다."):
+		_end(1, "the stairs' B1 door should stay locked behind you (open %s)" % sd.is_open)
+		return
+	# the storage room: locked for now
+	await stand.call(Vector3(BaggageHall.X0 + 1.4, 0, BagStore.DOOR_Z), PI / 2)
+	if not await _press(bl.call(BaggageHall.X0 - 0.15, 1.1, BagStore.DOOR_Z), "문 열기"):
+		return
+	await _wait(1.0)
+	if store.hall_door.open:
+		_end(1, "the storage room should be locked till LINE 2 is repaired")
+		return
+	_log("the stairs' door and the storage room are locked")
+	# ---- LINE 2's panel on the 2F line control desk: dead
+	var s2: Vector3 = BaggageHall.STATIONS[1][0]
+	var spot: Vector3 = bh.scan_points[BaggageStory.LINE_I].pos       # (LINE 2's scan station: the operator's spot)
+	var front := s2 + Basis(Vector3.UP, BaggageHall.STATIONS[1][1]) * Vector3(0, 0, 1.0) + Vector3(0, 0.05, 0)
+	_p.teleport(Transform3D(Basis(), bh.to_global(front)))
+	await _wait(0.5)
+	if not await _press(line.use.global_position, "2번 라인 가동"):
+		return
+	await _wait(0.8)
+	if line.starting or line.running or not thoughts.any(func(s): return s.begins_with("전원이 안 들어와")):
+		_end(1, "the dead station should only beep and make you think of the control room (thoughts %s)" % [thoughts])
+		return
+	# ---- the control room: in by its door; the work order; the scanner; the LINE POWER panel
+	var cdoor: Dictionary = bh.zones.control_door
+	_p.teleport(Transform3D(Basis(Vector3.UP, -PI / 2), bl.call(-2.6, 0.05, -1.55)))
+	await _wait(0.5)
+	if not await _press((cdoor.use as Interactable).global_position, "문 열기"):
+		return
+	await _wait(1.1)
+	await _walk([bl.call(-5.2, 0.05, -1.55), bl.call(-6.3, 0.05, -1.7)])
+	var cq := bh.to_local(_p.global_position)
+	if not BhsZones.CONTROL.has_point(Vector2(cq.x, cq.z)) or cq.x > -5.8:
+		_end(1, "the control room's door should open and let you in (at %s)" % [str(cq.snapped(Vector3.ONE * 0.1))])
+		return
+	_log("into the control room by its door")
+	await stand.call(Vector3(-6.4, 0, -8.8), 0.0)
+	if not await _press(part.pc_use.global_position, "작업 지시 확인"):
+		return
+	await wait_modal.call(3000)
+	await _shot("72_order", 0.6)
+	await close_doc.call()
+	if not Game.flag("b1_order") or not ticked.call(BaggageStory.TASK_ORDER) or not has_task.call(BaggageStory.TASK_SCAN):
+		_end(1, "the work order did not count (%s)" % [_d.tasks])
+		return
+	if not await _press(part.scanner_use.global_position, "스캐너 챙기기"):
+		return
+	await _wait(0.5)
+	if not Game.has_item("scanner"):
+		_end(1, "the scanner was not taken")
+		return
+	await stand.call(Vector3(-6.3, 0, -1.3), PI)
+	var sw: Interactable = bh.zones.line_switches[BaggageStory.LINE_I]
+	if not await _press(sw.global_position, "2번 라인 전원 켜기"):
+		return
+	await _wait(0.4)
+	if not line.powered or not ticked.call(BaggageStory.TASK_POWER):
+		_end(1, "the panel did not power LINE 2 / tick its line (%s)" % [_d.tasks])
+		return
+	await _shot("72b_line_power", 0.0)
+	# ---- start it
+	_p.teleport(Transform3D(Basis(), bh.to_global(front)))
+	await _wait(0.5)
+	if not await _press(line.use.global_position, "2번 라인 가동"):
+		return
+	t0 = Time.get_ticks_msec()
+	while not line.running and Time.get_ticks_msec() - t0 < 6000:
+		await _tree.process_frame
+	if not line.running or not ticked.call(BaggageStory.TASK_START):
+		_end(1, "LINE 2 did not start / tick (%s)" % [_d.tasks])
+		return
+	# ---- the order's bags: out of the screening machine one at a time, each scanned where it stops
+	for i in BaggageStory.SCANS.size():
+		t0 = Time.get_ticks_msec()
+		while (part.scan_bag == null or not part.scan_use.enabled) and Time.get_ticks_msec() - t0 < 20000:
+			await _tree.process_frame
+		if part.scan_bag == null or not part.scan_use.enabled:
+			_end(1, "the order's bag %d never stopped past the screening machine" % (i + 1))
+			return
+		if line.jammed:
+			_end(1, "an order's bag should wait quietly, not jam the line")
+			return
+		var bp := part.scan_bag.global_position
+		await stand.call(spot, 0.0)
+		await face.call(bp + Vector3(0, 0.2, 0))
+		if i == 2:
+			await _shot("73_scan_bag", 0.0)
+		if not await _press(bp + Vector3(0, 0.25, 0), "바코드 스캔"):
+			return
+		await _wait(0.6)
+		if not _has_toast(String(BaggageStory.SCANS[i][0])):
+			_end(1, "scanning bag %d did not show its readout ('%s')" % [i + 1, BaggageStory.SCANS[i][0]])
+			return
+		if i == 2:
+			await _shot("73b_scan_1987", 0.6)
+		await _wait(1.0)
+	await _wait(1.5)
+	for s: String in ["……1987년?", "……방금 그 가방이다.", "……가방 무게가 아니다."]:
+		if not thoughts.has(s):
+			_end(1, "the scans should have made you think '%s' (%s)" % [s, thoughts])
+			return
+	_log("five bags scanned: a ticket from 1987, the same bag twice, one too heavy")
+	# ---- the bag nobody checked in: out of the screening machine, held, the alarm; the scanner cannot read it
+	t0 = Time.get_ticks_msec()
+	while not part._alarm and Time.get_ticks_msec() - t0 < 20000:
+		await _tree.process_frame
+	if not part._alarm or not line.jammed or part.odd_bag == null:
+		_end(1, "no unregistered bag held on LINE 2 with the alarm (alarm %s, jam %s)" % [part._alarm, line.jammed])
+		return
+	var bag := part.odd_bag.global_position
+	await stand.call(spot, 0.0)
+	await face.call(bag + Vector3(0, 0.2, 0))
+	await _shot("74_odd_bag", 0.0)
+	if not await _press(bag + Vector3(0, 0.25, 0), "바코드 스캔"):
+		return
+	await wait_modal.call(4000)
+	await _shot("74b_tag", 0.6)
+	await close_doc.call()
+	if not Game.has_item("odd_tag") or not ticked.call(BaggageStory.TASK_TAG) or not _has_toast("판독 불가"):
+		_end(1, "the unregistered bag: no 판독 불가 / no tag kept (%s)" % [_d.tasks])
+		return
+	# a photo of it (not needed to go on, but it counts)
+	await face.call(bag + Vector3(0, 0.15, 0))
+	click.call(MOUSE_BUTTON_RIGHT)
+	await _wait(0.5)
+	click.call(MOUSE_BUTTON_LEFT)
+	await _wait(0.7)
+	click.call(MOUSE_BUTTON_RIGHT)
+	await _wait(0.4)
+	if not Game.flag("b1_photo"):
+		_end(1, "the photo of the bag did not count (camera %s)" % _p.camera_owned)
+		return
+	# stop the line by the scan station's emergency stop: it moves inside; gone once you look away
+	if not await _press((bh.scan_points[BaggageStory.LINE_I].stop as Interactable).global_position, "비상 정지"):
+		return
+	await _wait(1.0)
+	if line.running or not ticked.call(BaggageStory.TASK_STOP):
+		_end(1, "LINE 2 did not stop / tick")
+		return
+	await face.call(bag)
+	await _wait(4.5)
+	_p.look_at_point(bh.to_global(Vector3(26.0, 6.0, -10.0)), 0.1)
+	t0 = Time.get_ticks_msec()
+	while part.odd_bag != null and Time.get_ticks_msec() - t0 < 12000:
+		await _tree.process_frame
+	if part.odd_bag != null:
+		_end(1, "the bag was not gone once you looked away")
+		return
+	await stand.call(spot, 0.0)
+	await face.call(bag + Vector3(0, 0.2, 0))
+	await _wait(1.0)
+	_log("stopped; something moved inside it, and with your back turned it is gone; thoughts %s" % [thoughts.slice(-2)])
+	await _shot("75_gone", 0.0)
+	# ---- the lookup: the PC, the printer; the camera on the storage door shows someone
+	t0 = Time.get_ticks_msec()
+	while not has_task.call(BaggageStory.TASK_LOG) and Time.get_ticks_msec() - t0 < 12000:
+		await _tree.process_frame
+	if not has_task.call(BaggageStory.TASK_LOG):
+		_end(1, "after the bag was gone no line for the PC lookup came (%s)" % [_d.tasks])
+		return
+	_p.teleport(Transform3D(Basis(), bl.call(-7.2, 0.05, -8.9)))
+	await _wait(0.5)
+	if not await _press(part.pc_use.global_position, "태그 번호 조회"):
+		return
+	await _wait(1.6)
+	if not part._figure_on or not part.lens.visible:
+		_end(1, "while it prints, the camera on the storage door should show someone")
+		return
+	await face.call(part.cctv_screen.global_position)
+	await _wait(0.8)
+	await _shot("76_cctv", 0.3)
+	if _shots != "":
+		var feed := part.cctv_vp.get_texture().get_image()
+		if feed:
+			feed.save_png("%s/76b_feed.png" % _shots)
+	_p.teleport(Transform3D(Basis(Vector3.UP, PI), bl.call(-8.6, 0.05, -1.75)))
+	t0 = Time.get_ticks_msec()
+	while not part.sheet_use.enabled and Time.get_ticks_msec() - t0 < 8000:
+		await _tree.process_frame
+	if not await _press(part.sheet_use.global_position, "출력된 기록 챙기기"):
+		return
+	await wait_modal.call(3000)
+	await _shot("76c_record", 0.9)
+	await close_doc.call()
+	if not Game.has_item("move_log") or not ticked.call(BaggageStory.TASK_LOG) or part._figure_on:
+		_end(1, "the printout did not give the record / tick / end the figure (%s)" % [_d.tasks])
+		return
+	_log("the PC's record: flight SH 000, missing since 1987; the one on the camera is gone")
+	# ---- the line starts by itself, grinds and trips; something is caught in it
+	t0 = Time.get_ticks_msec()
+	while not (line.fault and part.jam.visible) and Time.get_ticks_msec() - t0 < 20000:
+		await _tree.process_frame
+	if not line.fault or not part.jam.visible or Game.checkpoint != "repair":
+		_end(1, "LINE 2 should start by itself and trip with something caught (fault %s, checkpoint '%s')" % [line.fault, Game.checkpoint])
+		return
+	await _wait(1.6)
+	if not thoughts.has("……2번 라인이 저절로 움직였다."):
+		_end(1, "the line starting by itself made no thought (%s)" % [thoughts.slice(-3)])
+		return
+	var jp := part.jam.global_position
+	await stand.call(bh.to_local(jp) + Vector3(-1.4, 0, 0.3), 0.0)
+	await face.call(jp + Vector3(0, 0.15, 0))
+	await _shot("77_jam", 0.0)
+	if not await _press(jp + Vector3(0, 0.2, 0.15), "걸린 것 빼내기"):
+		return
+	await wait_modal.call(9000)
+	await _shot("77b_tags", 0.6)
+	await close_doc.call()
+	if not Game.has_item("tag_bundle") or not ticked.call(BaggageStory.TASK_JAM) or part.jam.visible or _p.cutscene:
+		_end(1, "pulling it out did not give the bundle / tick / hand the controls back (%s)" % [_d.tasks])
+		return
+	_log("pulled out of the screening machine: 41 SH 000 tags wired together")
+	# the station refuses: the breaker
+	_p.teleport(Transform3D(Basis(), bh.to_global(front)))
+	await _wait(0.5)
+	if not await _press(line.use.global_position, "2번 라인 가동"):
+		return
+	await _wait(1.0)
+	if line.starting or line.running or not thoughts.any(func(s): return s.begins_with("……차단기가 내려간")):
+		_end(1, "tripped, the station should refuse and point at the breaker (%s)" % [thoughts.slice(-2)])
+		return
+	# ---- the MCC: LINE 2's cabinet (its note, a wrong code, the code, the breaker)
+	await stand.call(Vector3(BaggageStory.MCC_FACE - 1.0, 0, BaggageStory.MCC_Z), -PI / 2)
+	await face.call(bl.call(BaggageStory.MCC_FACE, 1.3, BaggageStory.MCC_Z))
+	await _shot("78_mcc", 0.0)
+	if not await _press((part.mcc.note as Interactable).global_position, "메모 읽기"):
+		return
+	await close_doc.call()
+	if not await _press((part.mcc.keypad as Interactable).global_position, "점검 코드 입력"):
+		return
+	await _wait(0.4)
+	for k: String in ["1", "1", "1", "1", "OK"]:
+		world.ui.keypad._press(k)
+	await _wait(0.6)
+	if part.mcc.open:
+		_end(1, "the breaker cabinet opened on a wrong code")
+		return
+	world.ui.close_modal()
+	await _wait(0.4)
+	if not await _press((part.mcc.keypad as Interactable).global_position, "점검 코드 입력"):
+		return
+	await _wait(0.3)
+	for k: String in ["0", "2", "1", "7", "OK"]:
+		world.ui.keypad._press(k)
+	await _wait(1.8)
+	if not part.mcc.open or world.ui.modal != "":
+		_end(1, "the cabinet did not open with %s (modal '%s')" % [BaggageStory.CODE, world.ui.modal])
+		return
+	if not await _press((part.mcc.lever_use as Interactable).global_position, "차단기 올리기"):
+		return
+	await _wait(0.8)
+	if line.fault or not ticked.call(BaggageStory.TASK_BREAKER):
+		_end(1, "the breaker did not clear the fault (%s)" % [_d.tasks])
+		return
+	await _shot("78b_breaker", 0.3)
+	# restart; the storage room opens by itself
+	_p.teleport(Transform3D(Basis(), bh.to_global(front)))
+	await _wait(0.5)
+	if not await _press(line.use.global_position, "2번 라인 가동"):
+		return
+	t0 = Time.get_ticks_msec()
+	while not store.hall_door.open and Time.get_ticks_msec() - t0 < 9000:
+		await _tree.process_frame
+	if not line.running or Game.checkpoint != "clean" or not store.hall_door.open:
+		_end(1, "after the restart the storage room should open by itself (running %s, checkpoint '%s', door %s)" % [line.running, Game.checkpoint, store.hall_door.open])
+		return
+	_log("LINE 2 repaired and running; the storage room's door opened by itself")
+	# ---- the mop; the storage room's stains
+	await stand.call(BaggageStory.MOP_AT + Vector3(1.0, 0, 0.2), PI / 2)
+	if not await _press(part.mop_use.global_position, "대걸레 챙기기"):
+		return
+	await _wait(0.4)
+	if not Game.has_item("mop"):
+		_end(1, "the mop was not taken")
+		return
+	_p.teleport(Transform3D(Basis(Vector3.UP, PI / 2), bl.call(BaggageHall.X0 + 1.4, 0.05, BagStore.DOOR_Z)))
+	await _wait(0.4)
+	await _walk([bl.call(BaggageHall.X0 - 1.6, 0.05, BagStore.DOOR_Z)], 2.0)
+	await _shot("79_storage", 0.3)
+	for i in BaggageStory.STAINS.size() - 1:
+		var sp: Vector3 = BaggageStory.STAINS[i]
+		await stand.call(sp + Vector3(0.9, 0, 0.0), PI / 2)
+		if i == 0:
+			await face.call(bl.call(sp.x, 0.0, sp.z))
+			await _shot("79b_stain", 0.0)
+		if not await _press(bl.call(sp.x, 0.05, sp.z), "바닥 닦기"):
+			return
+		await _wait(2.6)
+		if not Game.flag("b1_stain_%d" % i):
+			_end(1, "stain %d was not cleaned" % i)
+			return
+	# the log and the old camera on the desk (on the way)
+	await stand.call(BagStore.DESK_AT + Vector3(0.15, 0, -1.35), PI)
+	if not await _press(store.log_use.global_position, "근무 일지 읽기"):
+		return
+	await _shot("80_log", 0.6)
+	await close_doc.call()
+	if not await _press(store.camera_use.global_position, "카메라 챙기기"):
+		return
+	t0 = Time.get_ticks_msec()
+	while world.ui.modal != "photos" and Time.get_ticks_msec() - t0 < 6000:
+		await _tree.process_frame
+	if world.ui.modal != "photos" or part.photos.size() != BagStore.PHOTOS.size():
+		_end(1, "the old camera did not show its photos (modal '%s', %d)" % [world.ui.modal, part.photos.size()])
+		return
+	for k in BagStore.PHOTOS.size():
+		await _shot("80_photo_%d" % (k + 1), 0.4)
+		world.ui._photo_turn(1)
+	await _wait(0.8)
+	if world.ui.modal != "" or part.ntt.armed or part.ntt.active:
+		_end(1, "the photos should close and wake nothing (modal '%s')" % world.ui.modal)
+		return
+	# ---- the last stain: the thing gets up
+	var last: Vector3 = BaggageStory.STAINS[BaggageStory.STAINS.size() - 1]
+	await stand.call(last + Vector3(-0.9, 0, 0.0), -PI / 2)
+	if not await _press(bl.call(last.x, 0.05, last.z), "바닥 닦기"):
+		return
+	await _wait(2.4)
+	var ntt := part.ntt
+	_p.look_at_point(bl.call(-25.9, 1.0, -0.5), 0.1)
+	t0 = Time.get_ticks_msec()
+	while not ntt.armed and not ntt.active and Time.get_ticks_msec() - t0 < 6000:
+		await _tree.process_frame
+	await _wait(0.5)
+	if Game.checkpoint != "ntt" or not (ntt.armed or ntt.active) or not ticked.call(BaggageStory.TASK_CLEAN):
+		_end(1, "the last stain did not wake the thing (checkpoint '%s')" % Game.checkpoint)
+		return
+	await face.call(ntt.global_position + Vector3(0, 1.3, 0))
+	await _wait(0.6)
+	if not ntt.active:
+		_end(1, "seen, it should start hunting")
+		return
+	var at0 := ntt.global_position
+	await _shot("81_it", 0.0)
+	await _wait(1.5)
+	if ntt.global_position.distance_to(at0) > 0.05:
+		_end(1, "it moved while you looked at it (%.2f m)" % ntt.global_position.distance_to(at0))
+		return
+	_p.look_at_point(bl.call(-25.9, 1.0, -0.5), 0.1)
+	await _wait(1.0)
+	var moved := ntt.global_position.distance_to(at0)
+	await face.call(ntt.global_position + Vector3(0, 1.3, 0))
+	if moved < 0.5:
+		_end(1, "it did not move while you looked away (%.2f m)" % moved)
+		return
+	_log("the thing: still while seen, %.1f m nearer after 1 s of looking away" % moved)
+	await _shot("82_nearer", 0.0)
+	# (the bot keeps an eye on it from here: held, so the rest is a check of the room, not of the bot's nerve)
+	ntt.blocked_by = func() -> bool: return true
+	_p.teleport(Transform3D(Basis(Vector3.UP, -PI / 2), bl.call(BaggageHall.X0 + 1.8, 0.05, BagStore.DOOR_Z)))
+	await _wait(1.6)
+	if store.hall_door.open or not Game.flag("b1_ett_out") or not ticked.call(BaggageStory.TASK_ESCAPE):
+		_end(1, "out of the room the door should slam on it (open %s)" % store.hall_door.open)
+		return
+	await _wait(3.5)
+	_p.look_at_point(bl.call(BaggageHall.X0, 1.2, BagStore.DOOR_Z), 0.1)
+	await _wait(0.4)
+	if not await _press(bl.call(BaggageHall.X0 - 0.15, 1.1, BagStore.DOOR_Z), "문 열기"):
+		return
+	await _wait(0.8)
+	if store.hall_door.open:
+		_end(1, "the storage room's door should stay locked on it")
+		return
+	_log("out of the room: the door slammed on it and stays shut")
+	# ---- the report; the vent
+	t0 = Time.get_ticks_msec()
+	while not has_task.call(BaggageStory.TASK_REPORT) and Time.get_ticks_msec() - t0 < 12000:
+		await _tree.process_frame
+	await stand.call(Vector3(-6.4, 0, -8.8), 0.0)
+	if not await _press(part.pc_use.global_position, "작업 완료 보고"):
+		return
+	await wait_modal.call(3000)
+	await _shot("83_report", 0.6)
+	await close_doc.call()
+	t0 = Time.get_ticks_msec()
+	while not bh.vent.open and Time.get_ticks_msec() - t0 < 6000:
+		await _tree.process_frame
+	if not bh.vent.open or Game.checkpoint != "vent" or not ticked.call(BaggageStory.TASK_REPORT):
+		_end(1, "after the report the vent should open (open %s, checkpoint '%s')" % [bh.vent.open, Game.checkpoint])
+		return
+	await stand.call(Vector3(BaggageHall.VENT_X, 0, -1.6), PI)
+	await face.call(bl.call(BaggageHall.VENT_X, 0.5, 0.2))
+	await _shot("84_vent", 0.6)
+	t0 = Time.get_ticks_msec()
+	while not _has_toast("[CTRL]") and Time.get_ticks_msec() - t0 < 6000:
+		await _tree.process_frame
+	if not _has_toast("[CTRL]"):
+		_end(1, "no hint that you go through the vent crouched")
+		return
+	# in crouched; standing up in the duct does not work
+	Input.action_press("crouch")
+	await _wait(0.6)
+	await _walk([bl.call(BaggageHall.VENT_X, 0.05, -0.5), bl.call(BaggageHall.VENT_X, 0.05, 1.6), bl.call(BaggageHall.VENT_X, 0.05, 4.0)], 1.0)
+	var vq := bh.to_local(_p.global_position)
+	if vq.z < 3.0:
+		Input.action_release("crouch")
+		_end(1, "crouched, you should get into the duct (at %s)" % str(vq.snapped(Vector3.ONE * 0.1)))
+		return
+	Input.action_release("crouch")
+	await _wait(0.8)
+	if not _p.crouching:
+		_end(1, "in the duct there is no room to stand: you should stay down")
+		return
+	await _shot("85_duct", 0.3)
+	Input.action_press("crouch")
+	var shaft: Vector3 = bh.vent.shaft
+	await _walk([bl.call(shaft.x, 0.05, shaft.z)], 1.0)
+	Input.action_release("crouch")
+	t0 = Time.get_ticks_msec()
+	while not part._ended and Time.get_ticks_msec() - t0 < 4000:
+		await _tree.process_frame
+	await _wait(1.4)
+	if not part._ended or not ticked.call(BaggageStory.TASK_VENT) or not thoughts.has("……위로 이어진다."):
+		_end(1, "at the shaft's foot the part should end (ended %s)" % part._ended)
+		return
+	_p.look_at_point(bl.call(shaft.x, BaggageHall.SHAFT_H, shaft.z + 0.3), 0.3)
+	await _shot("86_shaft", 0.8)
+	if _mode == "loop":
+		_log("up the vent to the shaft; back to the main menu")
+		Game.go_menu()
+		return
+	_end(0, "baggage: B1, the work order, five scans, the bag nobody checked in, the 1987 record, the jam, the breaker, the stains, the thing, the report, the vent")
+
+
+func _ntt_caught() -> void:
+	var part := _d.part as BaggageStory
+	await _wait(2.0)
+	if not part.ntt.active:
+		_end(1, "at the checkpoint, seen, the thing should be hunting")
+		return
+	_p.look_at_point(part.hall.to_global(BagStore.DESK_AT + Vector3(-0.8, 1.0, 0.5)), 0.1)
+	var t0 := Time.get_ticks_msec()
+	var heart_db := -100.0          # the heartbeat the user gave for it being near you: loudest just before it catches you
+	while not _d.dead and Time.get_ticks_msec() - t0 < 20000:
+		if part.ntt._heart and part.ntt._heart.playing:
+			heart_db = maxf(heart_db, part.ntt._heart.volume_db)
+		await _tree.process_frame
+	if heart_db < -6.0:
+		_end(1, "no heartbeat as it came at you (loudest %.1f dB)" % heart_db)
+		return
+	_log("heartbeat as it came: up to %.1f dB" % heart_db)
+	if not _d.dead:
+		_end(1, "it never came while you looked away (at %.1f m)" % part.ntt.global_position.distance_to(_p.global_position))
+		return
+	_log("caught %.1f s after looking away" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	Engine.set_meta("ntt_caught", true)

@@ -15,7 +15,10 @@ var _box: Node3D
 var _tw: Tween
 
 
-static func create(parent: Node3D, pos: Vector3, rot_y: float, sz: Vector3, front: Material, out := 0.0) -> Drawer:
+## `body`: the tray's material (grey steel when null); `pull`: "bar" (a pull across the top), "cup" (a cup handle in
+## the middle, the old wooden desks') or "knobs" (two round knobs); `pull_mat`: its metal (steel when null).
+static func create(parent: Node3D, pos: Vector3, rot_y: float, sz: Vector3, front: Material, out := 0.0, body: Material = null,
+		pull := "bar", pull_mat: Material = null) -> Drawer:
 	var d := Drawer.new()
 	d.name = "Drawer"
 	parent.add_child(d)
@@ -23,11 +26,11 @@ static func create(parent: Node3D, pos: Vector3, rot_y: float, sz: Vector3, fron
 	d.rotation.y = rot_y
 	d.size = sz
 	d.travel = out if out > 0.0 else sz.z * 0.8
-	d._build(front)
+	d._build(front, body, pull, pull_mat)
 	return d
 
 
-func _build(front: Material) -> void:
+func _build(front: Material, body_m: Material = null, pull := "bar", pull_mat: Material = null) -> void:
 	var w := size.x
 	var h := size.y
 	var dp := size.z
@@ -35,13 +38,25 @@ func _build(front: Material) -> void:
 	Geo.box(self, Vector3(0, 0, -0.012), Vector3(w - 0.012, h - 0.012, 0.02), Mats.std(Color(0.03, 0.03, 0.035), 0.95), false)
 	_box = Node3D.new()
 	add_child(_box)
-	var metal := Mats.get_mat("metal")
-	var body := Mats.std(Color(0.36, 0.37, 0.38), 0.6, 0.3)
+	var metal: Material = pull_mat if pull_mat else Mats.get_mat("metal")
+	var body: Material = body_m if body_m else Mats.std(Color(0.36, 0.37, 0.38), 0.6, 0.3)
 	Geo.box(_box, Vector3(0, 0, 0.01), Vector3(w - 0.006, h - 0.006, 0.02), front, false)
-	# a pull across the top of the front, a label holder under it
-	Geo.box(_box, Vector3(0, h * 0.5 - minf(0.05, h * 0.25), 0.03), Vector3(minf(0.22, w * 0.5), 0.018, 0.022), metal, false)
-	if h > 0.2:
-		Geo.box(_box, Vector3(0, h * 0.5 - 0.11, 0.0215), Vector3(0.08, 0.035, 0.003), metal, false)
+	match pull:
+		"cup":
+			# a cup handle: a plate, the cup under it, open at the bottom (the photo's old desk)
+			var py := h * 0.5 - minf(0.055, h * 0.32)
+			Geo.box(_box, Vector3(0, py, 0.0215), Vector3(0.1, 0.03, 0.003), metal, false)
+			var cup := Geo.cyl(_box, Vector3(0, py - 0.006, 0.031), 0.013, 0.085, metal)
+			cup.rotation.z = PI / 2
+		"knobs":
+			for sx in [-1.0, 1.0]:
+				var k := Geo.cyl(_box, Vector3(sx * w * 0.25, 0, 0.032), 0.016, 0.024, metal)
+				k.rotation.x = PI / 2
+		_:
+			# a pull across the top of the front, a label holder under it
+			Geo.box(_box, Vector3(0, h * 0.5 - minf(0.05, h * 0.25), 0.03), Vector3(minf(0.22, w * 0.5), 0.018, 0.022), metal, false)
+			if h > 0.2:
+				Geo.box(_box, Vector3(0, h * 0.5 - 0.11, 0.0215), Vector3(0.08, 0.035, 0.003), metal, false)
 	# the tray behind the front: floor, sides, back (lower than the front so you see into it)
 	var th := h * 0.75
 	var by := -h * 0.5 + 0.015
@@ -54,6 +69,13 @@ func _build(front: Material) -> void:
 	inside.position = Vector3(0, by + 0.005, -dp * 0.5)
 	interactable = Interactable.create(_box, Vector3(0, 0, 0.035), Vector3(w, h, 0.07), "서랍 열기", toggle)
 	interactable.press_sound = ""
+
+
+## Opens or shuts it at once, without a sound (a drawer left standing open).
+func set_open_now(open: bool) -> void:
+	is_open = open
+	interactable.prompt = "서랍 닫기" if open else "서랍 열기"
+	_box.position.z = travel if open else 0.0
 
 
 func toggle() -> void:

@@ -6,6 +6,7 @@ extends Node
 signal doc_closed
 signal keypad_closed
 signal tablet_closed
+signal photos_closed
 
 var player: Player
 var story: StoryDirector
@@ -42,6 +43,10 @@ var _keypad_cb: Callable
 var _guide: Control              # the guidelines folder, open (open_guide)
 var _guide_art: GuideView
 var _guide_backdrop: Control
+var _combo: Control              # the stairs' combination padlock, close up (open_combo)
+var combo: ComboLockView
+var _combo_backdrop: Control
+var _combo_cb: Callable          # (opened: bool, setting: String) when it closes
 
 
 func _ready() -> void:
@@ -69,6 +74,7 @@ func _ready() -> void:
 			_keypad_cb.call(code))
 	_build_reader()
 	_build_guide()
+	_build_combo()
 	_pause_layer = CanvasLayer.new()
 	_pause_layer.layer = 20
 	add_child(_pause_layer)
@@ -158,13 +164,64 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_close_reader()
 		return
+	if modal == "photos":
+		if event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			close_photos()
+		elif event.is_action_pressed("interact") or event.is_action_pressed("move_right") or event.is_action_pressed("ui_right") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			get_viewport().set_input_as_handled()
+			_photo_turn(1)
+		elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
+			get_viewport().set_input_as_handled()
+			_photo_turn(-1)
+		return
+	if modal == "combo":
+		if event.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			close_combo()
+		elif combo.is_open:
+			return
+		elif event.is_action_pressed("move_forward", true) or event.is_action_pressed("ui_up", true):
+			get_viewport().set_input_as_handled()
+			combo.select(-1)
+		elif event.is_action_pressed("move_back", true) or event.is_action_pressed("ui_down", true):
+			get_viewport().set_input_as_handled()
+			combo.select(1)
+		elif event.is_action_pressed("move_right", true) or event.is_action_pressed("ui_right", true):
+			get_viewport().set_input_as_handled()
+			combo.roll(1)
+		elif event.is_action_pressed("move_left", true) or event.is_action_pressed("ui_left", true):
+			get_viewport().set_input_as_handled()
+			combo.roll(-1)
+		elif (event is InputEventKey and event.is_action_pressed("interact")) or event.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled()
+			combo.pull()
+		return
 	if modal == "guide":
 		if event.is_action_pressed("pause") or event.is_action_pressed("tablet") or event.is_action_pressed("interact"):
 			get_viewport().set_input_as_handled()
 			close_guide()
+		elif event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
+			get_viewport().set_input_as_handled()
+			_guide_art.turn(-1)
+		elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
+			get_viewport().set_input_as_handled()
+			_guide_art.turn(1)
 		return
 	if modal != "":
 		return
+	# a radio reply on offer (Hud.choice_show): the number keys answer
+	if hud.choice_open() and event is InputEventKey and event.pressed and not event.echo:
+		var k := (event as InputEventKey).keycode
+		var n := -1
+		if k >= KEY_1 and k <= KEY_9:
+			n = k - KEY_1
+		elif k >= KEY_KP_1 and k <= KEY_KP_9:
+			n = k - KEY_KP_1
+		if n >= 0 and n < hud.choice_options().size():
+			get_viewport().set_input_as_handled()
+			hud.choice_pick(n)
+			return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		_pause()
@@ -221,6 +278,10 @@ func close_all() -> void:
 		_close_reader()
 	elif modal == "guide":
 		close_guide()
+	elif modal == "combo":
+		close_combo()
+	elif modal == "photos":
+		close_photos()
 	else:
 		tablet_locked = false
 		close_modal()
@@ -256,19 +317,94 @@ func _build_guide() -> void:
 	_modal_layer.add_child(_guide)
 	_guide_backdrop = UiKit.backdrop(Color(0.0, 0.0, 0.0, 0.82), 3.0)
 	_guide.add_child(_guide_backdrop)
+	# (a click beside the file shuts it; the wheel turns its pages)
 	_guide_backdrop.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed:
-			close_guide())
+			var b: int = (e as InputEventMouseButton).button_index
+			if b == MOUSE_BUTTON_WHEEL_UP:
+				_guide_art.turn(-1)
+			elif b == MOUSE_BUTTON_WHEEL_DOWN:
+				_guide_art.turn(1)
+			elif b == MOUSE_BUTTON_LEFT or b == MOUSE_BUTTON_RIGHT:
+				close_guide())
 	_guide_art = GuideView.new()
 	_guide.add_child(_guide_art)
-	var hint := UiKit.key_hints([["%s/ESC" % Game.key_label("tablet"), "닫기"]], UiKit.MIN_TEXT, UiKit.TEXT_DIM)
+	var hint := UiKit.key_hints([["%s/%s" % [Game.key_label("move_left"), Game.key_label("move_right")], "넘기기"],
+		["%s/ESC" % Game.key_label("tablet"), "닫기"]], UiKit.MIN_TEXT, UiKit.TEXT_DIM)
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.offset_top = -56
 	hint.offset_bottom = -24
-	hint.offset_left = -200
-	hint.offset_right = 200
+	hint.offset_left = -340
+	hint.offset_right = 340
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	_guide.add_child(hint)
+
+
+# --- the stairs' combination padlock -------------------------------------------------------
+## The gate's four-wheel combination padlock close up (ComboLockView; user, 2026-12-13: "이런 좌물쇠로 되어있어서
+## 플레이어가 4자릿수를 맞춰야 열리는걸로"), on a dark blurred backdrop with its keys under it. `cb(opened, setting)` when
+## it closes: opened once the shackle has sprung (it closes itself a moment later), else left as it is (ESC).
+func _build_combo() -> void:
+	_combo = Control.new()
+	UiKit.full_rect(_combo)
+	_combo.visible = false
+	_combo.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_layer.add_child(_combo)
+	_combo_backdrop = UiKit.backdrop(Color(0.0, 0.0, 0.0, 0.8), 3.0)
+	_combo.add_child(_combo_backdrop)
+	_combo_backdrop.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+			close_combo())
+	combo = ComboLockView.new()
+	_combo.add_child(combo)
+	combo.opened.connect(func(_c: String):
+		get_tree().create_timer(0.75).timeout.connect(func():
+			if modal == "combo":
+				close_combo()))
+	var hint := UiKit.key_hints([["%s/%s" % [Game.key_label("move_forward"), Game.key_label("move_back")], "자리 선택"],
+		["%s/%s" % [Game.key_label("move_left"), Game.key_label("move_right")], "돌리기"],
+		[Game.key_label("interact"), "당기기"], ["ESC", "그만두기"]], UiKit.MIN_TEXT, UiKit.TEXT_DIM)
+	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.offset_top = -56
+	hint.offset_bottom = -24
+	hint.offset_left = -420
+	hint.offset_right = 420
+	hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	_combo.add_child(hint)
+
+
+func open_combo(code: String, start: Array, cb: Callable) -> void:
+	_combo_cb = cb
+	_open_modal("combo")
+	combo.setup(code, start)
+	var vp := _combo.get_viewport_rect().size
+	var s := (vp.y - 110.0) / ComboLockView.SIZE.y
+	combo.scale = Vector2(s, s)
+	var at := vp * 0.5 - ComboLockView.SIZE * s * 0.5 - Vector2(0, 26)
+	combo.position = at + Vector2(0, 50)
+	combo.modulate.a = 0.0
+	_combo.visible = true
+	var tw := combo.create_tween().set_parallel(true)
+	tw.tween_property(combo, "position", at, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(combo, "modulate:a", 1.0, 0.16)
+	(_combo_backdrop.get_node("Blur").material as ShaderMaterial).set_shader_parameter("amount", 0.0)
+	UiFx.backdrop_to(_combo_backdrop, 1.0, 0.22)
+	Snd.play("lock_click", -14.0, 1.6, "UI")
+
+
+func close_combo() -> void:
+	if not _combo.visible:
+		return
+	var tw := combo.create_tween().set_parallel(true)
+	tw.tween_property(combo, "position", combo.position + Vector2(0, 70), 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(combo, "modulate:a", 0.0, 0.14)
+	UiFx.backdrop_to(_combo_backdrop, 0.0, 0.14)
+	tw.chain().tween_callback(func(): _combo.visible = false)
+	close_modal()
+	var cb := _combo_cb
+	_combo_cb = Callable()
+	if cb.is_valid():
+		cb.call(combo.is_open, combo.setting())
 
 
 func open_guide() -> void:
@@ -348,8 +484,8 @@ func _build_reader() -> void:
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.offset_top = -56
 	hint.offset_bottom = -24
-	hint.offset_left = -200
-	hint.offset_right = 200
+	hint.offset_left = -340
+	hint.offset_right = 340
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	_reader.add_child(hint)
 
@@ -383,6 +519,151 @@ func read_doc(title: String, body: String, font_kind := "serif", extra := {}) ->
 	await doc_closed
 
 
+# --- photos on a found camera ----------------------------------------------------------------
+var _photos: Control
+var _photos_backdrop: Control
+var _photo_print: Control
+var _photo_rect: TextureRect
+var _photo_stamp: Label
+var _photo_caption: Label
+var _photo_list: Array = []      # [Texture2D, stamp text]
+var _photo_i := 0
+var _photo_title := ""
+
+
+## Looks through the shots on a camera that was found (BaggageStory: the previous worker's): one print at a time,
+## an old camera's date stamp in its corner, [E] / → / a click on to the next, ← back, ESC (or past the last) closes.
+## `images`: Image or Texture2D each. Await it.
+func show_photos(images: Array, stamps: Array, title: String) -> void:
+	if _photos == null:
+		_build_photos()
+	_photo_list.clear()
+	for i in images.size():
+		var tex: Texture2D = images[i] if images[i] is Texture2D else ImageTexture.create_from_image(images[i])
+		_photo_list.append([tex, stamps[i] if i < stamps.size() else ""])
+	_photo_title = title
+	_photo_i = 0
+	_open_modal("photos")
+	_photos.visible = true
+	_photo_show(0)
+	UiFx.backdrop_to(_photos_backdrop, 1.0, 0.25)
+	Snd.play("camera_shutter", -14.0, 0.7)
+	await photos_closed
+
+
+func close_photos() -> void:
+	if _photos == null or not _photos.visible:
+		return
+	UiFx.backdrop_to(_photos_backdrop, 0.0, 0.14)
+	var tw := _photo_print.create_tween()
+	tw.tween_property(_photo_print, "modulate:a", 0.0, 0.14)
+	tw.tween_callback(func(): _photos.visible = false)
+	close_modal()
+	photos_closed.emit()
+
+
+func _photo_turn(dir: int) -> void:
+	var n := _photo_i + dir
+	if n >= _photo_list.size():
+		close_photos()
+		return
+	if n < 0:
+		return
+	_photo_show(n)
+	Snd.play("ui_tap", -12.0, 0.9)
+
+
+func _photo_show(i: int) -> void:
+	_photo_i = i
+	_photo_rect.texture = _photo_list[i][0]
+	_photo_stamp.text = str(_photo_list[i][1])
+	_photo_caption.text = "%s   ·   %d / %d" % [UiKit.t(_photo_title), i + 1, _photo_list.size()]
+	_photo_print.modulate.a = 0.0
+	_photo_print.rotation = deg_to_rad(randf_range(-2.5, 2.5))
+	_photo_print.position = Vector2(0, 30)
+	var tw := _photo_print.create_tween().set_parallel(true)
+	tw.tween_property(_photo_print, "modulate:a", 1.0, 0.18)
+	tw.tween_property(_photo_print, "position", Vector2.ZERO, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _build_photos() -> void:
+	var size := Vector2(980, 760)
+	_photos = Control.new()
+	UiKit.full_rect(_photos)
+	_photos.visible = false
+	_photos.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_layer.add_child(_photos)
+	_photos_backdrop = UiKit.backdrop(Color(0.01, 0.012, 0.016, 0.78), 3.0)
+	_photos.add_child(_photos_backdrop)
+	var holder := Control.new()
+	UiKit.center(holder, size)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_photos.add_child(holder)
+	_photo_print = Control.new()
+	_photo_print.size = size
+	_photo_print.pivot_offset = size * 0.5
+	_photo_print.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_photo_print)
+	# the print: off-white paper with a border, a shadow under it
+	var paper := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.9, 0.88, 0.83)
+	sb.shadow_color = Color(0, 0, 0, 0.6)
+	sb.shadow_size = 36
+	sb.shadow_offset = Vector2(0, 16)
+	paper.add_theme_stylebox_override("panel", sb)
+	paper.size = size
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_photo_print.add_child(paper)
+	_photo_rect = TextureRect.new()
+	_photo_rect.position = Vector2(34, 34)
+	_photo_rect.size = Vector2(size.x - 68, (size.x - 68) * 0.75)
+	_photo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_photo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_photo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+// an old compact camera's print: flash-flat, warm, grainy, the corners dark
+uniform float grain = 0.09;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec3 c = texture(TEXTURE, UV).rgb;
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	c = mix(vec3(l), c, 0.55);
+	c = pow(c, vec3(0.85)) * vec3(1.08, 1.0, 0.86) + vec3(0.03, 0.025, 0.015);
+	vec2 q = UV - 0.5;
+	c *= 1.0 - dot(q, q) * 1.5;
+	c += (h(floor(UV * vec2(900.0, 680.0))) - 0.5) * grain;
+	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = sh
+	_photo_rect.material = sm
+	_photo_print.add_child(_photo_rect)
+	_photo_stamp = Label.new()
+	_photo_stamp.add_theme_font_override("font", Geo.led_font if Geo.led_font else UiKit.font("mono"))
+	_photo_stamp.add_theme_font_size_override("font_size", 30)
+	_photo_stamp.add_theme_color_override("font_color", Color(1.0, 0.52, 0.12))
+	_photo_stamp.add_theme_color_override("font_shadow_color", Color(1.0, 0.3, 0.05, 0.35))
+	_photo_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_photo_stamp.size = Vector2(300, 40)
+	_photo_stamp.position = _photo_rect.position + _photo_rect.size - Vector2(320, 56)
+	_photo_stamp.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_photo_print.add_child(_photo_stamp)
+	_photo_caption = UiKit.label("", 20, Color(0.2, 0.19, 0.17), "hand")
+	_photo_caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_photo_caption.position = Vector2(40, _photo_rect.position.y + _photo_rect.size.y + 14)
+	_photo_caption.size = Vector2(size.x - 80, 40)
+	_photo_print.add_child(_photo_caption)
+	var hint := UiKit.rich("[center]" + UiKit.key_bbcode(UiKit.t("[E] 다음 사진   [ESC] 닫기")) + "[/center]", UiKit.MIN_TEXT, Color(0.75, 0.75, 0.72))
+	hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	hint.size = Vector2(size.x, 30)
+	hint.position = Vector2(0, size.y + 22)
+	_photo_print.add_child(hint)
+
+
 func _close_reader() -> void:
 	if not _reader.visible:
 		return
@@ -412,10 +693,10 @@ func _build_pause() -> void:
 	left.position = Vector2(140, 170)
 	left.add_theme_constant_override("separation", 6)
 	_pause_menu.add_child(left)
-	left.add_child(UiKit.caption("GATE 0  ·  ON HOLD", UiKit.SIGNAL_TEXT, 18))
-	left.add_child(UiKit.label("일시정지", 96, UiKit.TEXT, "sans", 900))
+	left.add_child(UiKit.caption("GATE 0  ·  ON HOLD", UiKit.TEXT_MUTE, 16))
+	left.add_child(UiKit.label("일시정지", 84, Color("ece8e0"), "serif", 400))
 	if not UiKit.same("일시정지", "PAUSED"):
-		left.add_child(UiKit.label("PAUSED", 26, UiKit.TEXT_DIM, "display", 700))
+		left.add_child(UiKit.label("PAUSED", 22, UiKit.TEXT_MUTE, "serif", 400))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 40)
 	left.add_child(gap)
@@ -423,7 +704,8 @@ func _build_pause() -> void:
 		["03", "마지막 지점부터 다시", func(): Game.restart_checkpoint()], ["04", "메인 메뉴로", func(): Game.go_menu()],
 		["05", "게임 종료", func(): get_tree().quit()]]
 	for it in items:
-		var row := SignRow.make(it[0], it[1], it[2], "", UiKit.SIGNAL if it[0] != "05" else UiKit.ALERT)
+		var row := SignRow.make(it[0], it[1], it[2], "", UiKit.SIGNAL if it[0] != "05" else UiKit.ALERT, 520, 56)
+		row.centered = false          # a column down the left, like the title above it
 		left.add_child(row)
 		_pause_rows.append(row)
 	SignRow.link(_pause_rows)
@@ -432,7 +714,7 @@ func _build_pause() -> void:
 	card.offset_left = -640
 	card.offset_right = -140
 	card.offset_top = 200
-	card.add_theme_stylebox_override("panel", UiKit.boxm(UiKit.SHADE, Vector4(30, 26, 30, 28)))
+	card.add_theme_stylebox_override("panel", UiKit.boxm(Color(0, 0, 0, 0), Vector4(30, 26, 30, 28)))
 	_pause_menu.add_child(card)
 	_pause_status = VBoxContainer.new()
 	_pause_status.add_theme_constant_override("separation", 12)
@@ -460,7 +742,7 @@ func _refresh_pause_status() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	_pause_status.add_child(h)
-	h.add_child(UiKit.label(hud.clock_shown(), 48, UiKit.TEXT, "display", 700))
+	h.add_child(UiKit.label(hud.clock_shown(), 44, Color("ece8e0"), "serif", 400))
 	if player:
 		var zh := HBoxContainer.new()
 		zh.add_theme_constant_override("separation", 8)

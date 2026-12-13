@@ -43,8 +43,8 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	v.add_child(head)
-	head.add_child(UiKit.label("설정", 36, UiKit.TEXT, "sans", 900))
-	var cap := UiKit.caption("SETTINGS", UiKit.SIGNAL_TEXT, 18)
+	head.add_child(UiKit.label("설정", 36, Color("ece8e0"), "serif", 400))
+	var cap := UiKit.caption("SETTINGS", UiKit.TEXT_MUTE, 16)
 	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(cap)
 	_build_tabs(v)
@@ -127,8 +127,8 @@ func _build_tabs(parent: Control) -> void:
 		_tab_buttons[t[0]] = b
 	_indicator = ColorRect.new()
 	_indicator.color = UiKit.SIGNAL
-	_indicator.size = Vector2(0, 3)
-	_indicator.position = Vector2(0, 49)
+	_indicator.size = Vector2(0, 1.5)
+	_indicator.position = Vector2(0, 50)
 	bar.add_child(_indicator)
 
 

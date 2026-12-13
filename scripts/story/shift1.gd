@@ -15,10 +15,12 @@ extends StoryScript
 ## power room, power the lift): the power room is behind E's 전력실 door (PowerRoom), its lift panel's handle throws the
 ## lift's power back on. The stairs are barred on every floor. Take the lift and press any floor: three seconds down,
 ## it breaks down — a bang, the light goes red, an alarm, the car shakes, the floor screen runs through numbers that
-## mean nothing — and within a minute (ESCAPE_TIME) you must turn the emergency escape box's stiff latch (LATCH_TURNS
-## presses) and pull the lever inside: the brake bites, the car slams to a stop and you pass out. That is the end of
-## the prologue (the game goes back to the main menu). Too late: a cable snaps, the car falls, and you start again at
-## the lift (checkpoint "lift": set as the ride begins; setup() rebuilds what you had done from the flags and items).
+## mean nothing — and within a minute (ESCAPE_TIME) you must take the escape hammer from its clip beside the emergency
+## escape box, smash the box's glass with it and pull the lever inside down (user, 2026-12-08: "엘베 고장나면
+## 플레이어가 비상탈출용 망치 집어서 비상레버 상자 부순다음에 레버 내리는걸로"; the hammer goes on with you — Wake breaks
+## the stairs' padlock with it): the brake bites, the car slams to a stop and you pass out. That is the end of the
+## prologue. Too late: a cable snaps, the car falls, and you start again at the lift (checkpoint "lift": set as the
+## ride begins; setup() rebuilds what you had done from the flags and items).
 
 ## The letter, a paragraph a block, in the user's words (2026-11-05, second version); the first is its heading (bold,
 ## a size up), [b] marks the part shown bold and yellow, the last is the sender.
@@ -33,21 +35,31 @@ const TASK_FIND := "시설관리팀 관리실 찾기"
 const TASK_TALK := "시설 관리자와 대화하기"
 ## After the handover (user: "관리자와 대화가 끝나면 ui로 … 이렇게 띄워죠"): the uniform is in locker 04 in the office
 ## (user: "직원복은 관리실안에 있는 사물함에서 갈아 입을 수 있게"), the flashlight on the guard's desk (user: "플래시
-## 라이트는 그냥 책상 위에다가 올려줘"), the guidelines folder on a shelf in the records room (user: "자료실 선반에 이런
-## 지참서 올려놔줘", ArchiveRoom.GUIDE).
+## 라이트는 그냥 책상 위에다가 올려줘"), the guidelines folder in the records room's desk's top drawer (user, 2026-12-11:
+## "지침서 책상 서랍에 넣어줘"; it stood on a shelf before — ArchiveRoom.guide_drawer).
 const TASK_UNIFORM := "[b]사물함[/b]에 있는 작업복으로 갈아입기"       # ([b]: shown yellow — user)
 const TASK_GUIDE := "[b]자료실[/b]에 있는 지침서 챙기기"
 const TASK_LIGHT := "[b]책상위[/b]에 있는 손전등 챙기기"
-const TASKS_AFTER := [TASK_UNIFORM, TASK_LIGHT, TASK_GUIDE]                  # (in this order — user)
+const TASKS_AFTER := [TASK_UNIFORM, TASK_LIGHT]                  # (in this order — user)
+## On screen the to-do list stops there (user, 2026-12-11: "왼쪽 위에 뜨는 ui는 옷이랑 손전등 까지만 표시해줘. 그 이후로는
+## 플레이어가 알아서 찾아갔으면 좋겠어"): the guidelines and the dead lift's two steps are only recorded (StoryDirector.task).
 ## The dead lift (user: "플레이어가 엘베 버튼을 누르면 플레이어 대사 ui로 … 왼쪽 상단 ui로 '전력실 찾기' '엘리베이터
-## 전력 작동 시키기' 이 두가지 띄워줘"): the thought, then two to-do lines.
+## 전력 작동 시키기' 이 두가지 띄워줘"): the thought, then two steps — recorded only since 2026-12-11 (see TASKS_AFTER).
 const LIFT_THOUGHT := ["엘리베이터 전력이 꺼진 듯 하다.", "전력실에서 확인을 해 봐야겠다."]
 const TASK_POWER_FIND := "전력실 찾기"
 const TASK_POWER_ON := "엘리베이터 전력 작동 시키기"
+const POWER_THOUGHT := "전력이 불안정한 것 같다."     # thought when the lift's panel comes on in sparks
 ## The breakdown (user: "엘리베이터 타고 3초정도 지나면 … 1분안에 비상탈출장치의 잠금을 풀고 안에 있는 레버를 당겨야해").
 const RIDE_BREAK := 3.0
+## Under the whole first part, from the first picture until the lift breaks down (user, 2026-12-13: "엘베 망가지기 전
+## 처음 장소는 … 이런 브금 나오게 해줘", "좀 작게. 배경음처럼"): their office room tone, low on the music bus.
+const ROOM_TONE := "office_room_tone_loop"
+const ROOM_TONE_DB := -6.0
+const ROOM_TONE_FADE := 3.0
 const ESCAPE_TIME := 60.0
-const LATCH_TURNS := 3            # the escape box's latch is stiff: a press turns it 30°, three open it (90°)
+const GLASS_HITS := 2             # the escape box's glass: cracked by the first blow, gone with the second
+## Pressing the glass with no hammer in hand: a knock with your fist, and the thought (mine, not the user's).
+const BARE_THOUGHT := "……맨손으로는 깨지지 않는다."
 const RED := Color(1.0, 0.07, 0.04)
 ## What the floor screen runs through once it has broken (user: "알수없는 숫자들로").
 const SCRAMBLE := ["13", "-2", "B7", "0", "44", "?", "--", "88", "B13", "-0", "9", "77", "E4", "F", "000", "B44", "31",
@@ -57,18 +69,15 @@ const SCRAMBLE := ["13", "-2", "B7", "0", "44", "?", "--", "88", "B13", "-0", "9
 const LIGHT_AT := Vector3(-18.135, OfficeKit.DESK_H, -18.9)
 const GUIDE_H := 0.3                                             # the folder picture's height (clip to foot)
 const START_LOCAL := ServiceHall.FAR + Vector3(0, 0.05, -1.4)   # before the lift, your back to it (corridor space)
-const BOSS_AT := Vector3(-24.975, 0.0, -29.95)                  # the deepest desk: the north arm's west block, its north seat
-const BOSS_YAW := PI + 0.2                                       # facing his desk (south)
+## In the CCTV room at its north console, watching the monitors (user: "관리자 cctv실 안에 앉아있는걸로"); he faces -Z
+## at rot 0 and the chair +Z, hence the half turn.
+const BOSS_AT := Terminal.SEC_CCTV_SEAT
+const BOSS_YAW := Terminal.SEC_CCTV_SEAT_YAW - PI
 
 var hall: ServiceHall
 var boss: OfficeNpc
 var in_office := false            # you have walked into the office
-var _in_view: PortalView          # from the corridor: the office through its west door
-var _out_view: PortalView         # from the office: the corridor through the same door
-var _door_open := false
-var _side := 0                    # where you are: 0 the corridors, 1 the office
-var _close_t := 0.0
-var _crossing := false
+var office_door: OfficeDoor           # the office's west door (both copies, the views through it, carrying you across)
 var _found := false               # the to-do (find the office) ticked off
 var changed := false              # in the staff uniform
 var has_light := false            # the flashlight found
@@ -77,9 +86,18 @@ var _uniform_use: Interactable
 var _light_node: Node3D           # the flashlight on the desk
 var _light_use: Interactable
 var has_guide := false            # the guidelines found
-var _guide: Node3D                # the folder on its shelf
+var _guide: Node3D                # the folder in the records room's desk drawer
 var _guide_use: Interactable
 var _runner: OfficeNpc            # the manager, running up to you once you have the guidelines
+var scare_armed := false          # the guidelines taken: he waits round the corner at E's south end (_corner_scare)
+
+## Someone knocks from inside the records room as you come up to its shut door (user, 2026-12-13: "노크하는 소리.
+## 자료실에 가까이 갔을 때 들리게 해줘") — the user's recording (Snd.KNOCK, four knocks), the leaf giving a little on
+## each; once (Game flag "archive_knock"), and only before its door has ever been opened.
+const KNOCK_NEAR := 4.5
+const KNOCK_AT := [0.06, 0.24, 0.42, 0.72]          # (the knocks in the recording, s)
+var scared := false               # ... and has come at you
+var _heart: AudioStreamPlayer     # your heart pounding after he comes at you (_pounding_heart)
 var power_found := false          # the power room's door opened
 var lift_powered := false         # its lift panel thrown back on
 var _power_tasks := false         # the two power lines have been put on the to-do list
@@ -87,9 +105,11 @@ var _thought_at := -100000
 var riding := false               # in the lift, its doors shut, on the way down
 var emergency := false            # broken down: the minute to pull the escape lever is running
 var emergency_t := 0.0
-var latch_turns := 0
-var lid_open := false
+var has_hammer := false           # the escape hammer taken from its clip
+var smashing := false             # a swing at the glass under way
+var glass_broken := false         # the escape box's glass smashed: the lever can be pulled
 var pulled := false               # the escape lever pulled
+var _bare_at := -100000           # (the last knock on the glass with no hammer)
 var prologue_over := false        # passed out: the end of the prologue
 var failed := false               # too late: the car fell
 var _siren: AudioStreamPlayer
@@ -103,12 +123,11 @@ func setup() -> void:
 	var t := d.terminal
 	var cp := Game.checkpoint == "lift"                  # back at the lift after the car fell
 	hall = t.service_hall
-	# the office and the corridors round it lit; the lounge below lights when you get there
+	# the office and the corridors round it lit
 	for zn in t.zones:
 		t.set_zone_light(zn, zn == "secoffice", true)
 	(t.zones.secoffice as LightZone).night_dim = 1.0
 	hall.zone.set_on(true, true)
-	t.crossed.connect(_crossed)
 	d.set_clock(21 * 60 + 52)
 	_build_door()
 	if cp and Game.flag("handover"):
@@ -118,12 +137,15 @@ func setup() -> void:
 		boss.hud = d.ui.hud
 		boss.started.connect(func(): d.ui.hud.task_done(TASK_TALK))   # ticked as the talk begins (user)
 		boss.line_said.connect(func(i: int):
-			if i == OfficeNpc.RADIO_LINE:
+			if i == OfficeNpc.FILE_LINE:
+				_give_file()
+			elif i == OfficeNpc.RADIO_LINE:
 				_give_radio())
 		boss.finished.connect(func(): Game.set_flag("handover"))
 		Terminal.office_layers(boss)
+		boss.set_chair(t.sec_cctv_chair)                 # (he swivels round in it to talk to you)
 	if not cp:
-		for id: String in ["radio", "flashlight", "guide", "camera"]:
+		for id: String in ["file", "radio", "flashlight", "guide", "camera"]:
 			Game.remove_item(id)
 	_found = Game.flag("office_found")
 	changed = Game.flag("uniform")
@@ -141,7 +163,8 @@ func setup() -> void:
 	if not has_guide:
 		_place_guide()
 	t.locker_toggled.connect(_locker_toggled)
-	d.tab_opens = "guide" if has_guide else "none"       # [Tab] opens nothing until you have the guidelines
+	# [Tab] opens nothing until he hands you the file (the guidelines go in it once you find them)
+	d.tab_opens = "guide" if Game.has_item("file") or has_guide else "none"
 	d.ui.hud.hide_key_hints()                            # no controls guide on screen (user)
 	# the lift: no power (the power room's lift panel is off) — back at the checkpoint it has power again
 	var power := hall.power_room
@@ -153,8 +176,10 @@ func setup() -> void:
 	t.lift.set_powered(cp)
 	t.lift.refused.connect(_lift_refused)
 	t.lift.ride_hook = _ride
+	Game.remove_item("hammer")                           # (only ever taken in the breakdown, after the checkpoint)
 	for c: Dictionary in t.lift.cars:
-		(c.escape.lock_use as Interactable).callback = _turn_latch
+		(c.escape.hammer_use as Interactable).callback = _take_hammer
+		(c.escape.glass_use as Interactable).callback = _hit_glass
 		(c.escape.lever_use as Interactable).callback = _pull_lever
 	# your back to the lift you came up in, its doors still open (back at the checkpoint: facing it)
 	t.lift.open_now(0)
@@ -172,6 +197,7 @@ func run() -> void:
 	d.player.controls_enabled = false
 	await _letter()
 	d.terminal.lift.shut()                               # the doors slide shut behind you as the picture comes up
+	Snd.set_music(ROOM_TONE, ROOM_TONE_DB, ROOM_TONE_FADE)
 	await d.ui.fade_to(0.0, 1.8)
 	d.player.controls_enabled = true
 	d.objective("시설관리팀 관리실 찾기")
@@ -188,17 +214,21 @@ func run() -> void:
 	_show_after()
 
 
-## The to-do lines for after the handover that are not done yet (done before he finished: left out).
+## The to-do lines for after the handover that are not done yet (done before he finished: left out); the guidelines
+## only recorded.
 func _show_after() -> void:
 	for task: String in TASKS_AFTER:
-		if not (task == TASK_UNIFORM and changed) and not (task == TASK_LIGHT and has_light) and not (task == TASK_GUIDE and has_guide):
+		if not (task == TASK_UNIFORM and changed) and not (task == TASK_LIGHT and has_light):
 			d.ui.hud.task_show(task)
+	if not has_guide:
+		d.task(TASK_GUIDE)
 
 
 ## Back at the lift after the car fell (checkpoint "lift"): straight in, facing its open doors, with what is left of
 ## the to-do list.
 func _resume() -> void:
 	d.player.controls_enabled = true
+	Snd.set_music(ROOM_TONE, ROOM_TONE_DB, ROOM_TONE_FADE)
 	await d.ui.fade_to(0.0, 1.2)
 	if not Game.flag("handover"):
 		if not _found:
@@ -322,16 +352,18 @@ func _place_flashlight() -> void:
 
 # --------------------------------------------------------------------------------------------
 ## The guidelines: the user's folder picture (assets/textures/level/guide_folder.png, cut out by
-## tools/make_guide_tex.gd) standing on its shelf in the records room (ArchiveRoom.guide_xform), a kraft board with
-## its papers behind it; lit by the room's own lamps (sealed). [E] 지침서 챙기기.
+## tools/make_guide_tex.gd) lying in the records room's desk's top drawer (ArchiveRoom.guide_drawer — user: "지침서 책상
+## 서랍에 넣어줘"), a kraft board under it; it rides with the drawer. [E] 지침서 챙기기 reaches it only while the drawer is
+## open (its collider is off while it is shut, like the key card in a drawer used to be).
 func _place_guide() -> void:
-	var hall_n: ServiceHall = d.terminal.service_hall
+	var dr := ArchiveRoom.guide_drawer
 	_guide = Node3D.new()
 	_guide.name = "Guidelines"
-	hall_n.add_child(_guide)
-	_guide.transform = ArchiveRoom.guide_xform()
+	dr.inside.add_child(_guide)
 	var h := GUIDE_H
 	var w := h * 372.0 / 420.0
+	# lying face up, its top toward the back of the drawer (readable from the front), a little askew
+	_guide.transform = Transform3D(Basis(Vector3.UP, 0.06) * Basis(Vector3.RIGHT, -PI / 2), Vector3(-0.01, 0.017, h * 0.5 - 0.02))
 	var pic := StandardMaterial3D.new()
 	pic.albedo_texture = load("res://assets/textures/level/guide_folder.png")
 	pic.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -345,7 +377,7 @@ func _place_guide() -> void:
 	mi.material_override = pic
 	_guide.add_child(mi)
 	mi.position = Vector3(0, h * 0.5, 0.001)
-	# the folder's body behind (image x 24..322, y 20..401 of 372 x 420: without the tab and the clip)
+	# the folder's body under it (image x 24..322, y 20..401 of 372 x 420: without the tab and the clip)
 	var bw := w * (322.0 - 24.0) / 372.0
 	var bh := h * (401.0 - 20.0) / 420.0
 	var bx := w * ((24.0 + 322.0) * 0.5 / 372.0 - 0.5)
@@ -353,8 +385,12 @@ func _place_guide() -> void:
 	Geo.box(_guide, Vector3(bx, by, -0.008), Vector3(bw, bh, 0.016), Mats.std(Color(0.7, 0.55, 0.37), 0.85), false)
 	_guide_use = Interactable.create(_guide, Vector3(0, h * 0.5, 0.0), Vector3(w, h, 0.12), "지침서 챙기기", _take_guide)
 	_guide_use.press_sound = ""
-	_guide_use.set_meta("floor_y", hall_n.global_position.y)       # (for the reach audit: it stands in a shelf)
 	Geo.seal(_guide)
+	var layer := _guide_use.collision_layer
+	_guide_use.collision_layer = layer if dr.is_open else 0
+	dr.toggled.connect(func(x: Drawer):
+		if is_instance_valid(_guide_use):
+			_guide_use.collision_layer = layer if x.is_open else 0)
 
 
 func _take_guide() -> void:
@@ -367,61 +403,196 @@ func _take_guide() -> void:
 	_guide = null
 	_guide_use = null
 	Events.notify.emit("지침서를 찾았다.", "good")
-	d.ui.hud.task_done(TASK_GUIDE)
-	# now [Tab] opens it (user: "지침서를 얻으면 tab을 눌러 열 수 있고 … ui로 안내해줘")
+	d.task_done(TASK_GUIDE)
+	# it goes in the file he handed you ([Tab]: its first spread has the guidelines' sheet now; it was empty)
 	d.tab_opens = "guide"
-	_manager_runs_in()
+	_arm_scare()
 	await d.wait(1.2)
-	Events.notify.emit("[TAB] 지침서를 열 수 있습니다.", "info")
+	Events.notify.emit("지침서를 파일에 끼워 넣었다.", "info")
 
 
-## Once you have the guidelines the manager comes running from your right (user: "자료실에서 지침서를 얻으면 우측에서
-## 관리자가 뛰어와서 말을 걸어"): from the far end of the records room's back aisle — the guidelines' shelf faces the
-## third aisle west, so its back end is on your right — round into your aisle, up to you, and he talks: he forgot to
-## give you something, and holds out a camera — it is yours on CAMERA_LINE — and says to photograph anything
-## anomalous and put the pictures in the guidelines' file (user: "헉헉 거리는 대사는 지워주고 전달해 주지 못한게
-## 있다며 카메라를 전달해줘. 그러면서 이상현상이 보이면 찍어서 파일안에 넣으라고 하는 대사로").
+## Once you have the guidelines the manager comes for you — not in the records room any more (user, 2026-12-01: "자료
+## 찾고 나와서 복도 쭉 걸어온 다음에 코너에서 도는 구간에 관리자 뛰어오고 확 튀어나와서 말 거는걸로 해줘 점프스퀘어
+## 처럼"; it was "자료실에서 지침서를 얻으면 우측에서 관리자가 뛰어와서 말을 걸어"). He waits out of sight in S
+## (SCARE_FROM); when you come back down E to within SCARE_Z of its south end, where it turns west into S, he comes
+## running round the corner and is in your face: a sting, a jolt, your eyes pulled to him, a moment you cannot move
+## (_scare_hit); he stops SCARE_GAP from you and talks: he forgot to give you something, and holds out a camera — it
+## is yours on CAMERA_LINE — and says to photograph anything out of the ordinary and put the pictures in the guidelines'
+## file (user: "헉헉 거리는 대사는 지워주고 전달해 주지 못한게 있다며 카메라를 전달해줘. 그러면서 이상현상이 보이면
+## 찍어서 파일안에 넣으라고 하는 대사로"; the lines as the user wrote them, 2026-12-04).
 const ARCHIVE_LINES := [
-	"아, 여기 계셨네요. 깜빡하고 전해 드리지 못한 게 있어서요.",
+	"깜빡하고 전해 드리지 못한 게 있어서요.",
 	"카메라입니다. 근무하실 때 꼭 챙겨 다니세요.",
-	"순회하시다가 이상현상이 보이면 이걸로 찍어 두세요.",
+	"순회하시다가 특이사항이 보이면 이걸로 찍어 두세요.",
 	"찍은 사진은 지침서 파일 안에 넣어 두시면 됩니다.",
 	"...그럼, 수고하세요.",
 ]
 const CAMERA_LINE := 1
+const SCARE_FROM := Vector3(-15.8, 0.0, -11.75 + ServiceHall.HG)     # where he waits, out of sight in S (corridor space)
+const SCARE_CORNER := Vector3(-12.0, 0.0, -12.05)   # round the end of E's west wall, into E
+const SCARE_ROUND := 0.7                            # this near the corner he turns for you (he swings round it)
+## You, coming down E, this far south: he comes (S opens at -12.85). Early enough that he is round the corner while
+## you are still ~3 m short of it at a walk — room for him to charge and brake into you (at -13.7 he was out of the
+## corner on top of you and could only stop dead).
+const SCARE_Z := -16.5
+const SCARE_SPEED := 6.2                            # (you sprint at 4.4)
+const SCARE_GAP := 0.8                              # he stops this close to you
+const SCARE_HIT := 2.3                              # ... and the sting hits when he is this close
+const BED_WALK := [Vector3(-12.9, 0.0, -11.75 + ServiceHall.HG), Vector3(-23.65 - ServiceHall.HG, 0.0, -11.75 + ServiceHall.HG),
+	Vector3(-23.65 - ServiceHall.HG, 0.0, -15.5)]   # then to the door (down the middles of S and W)
+const BED_WALK_SPEED := 1.5
 
 
-func _manager_runs_in() -> void:
-	if _runner:
+## The guidelines taken: he will be round the corner at E's south end (the one at his desk or on his bed goes then).
+func _arm_scare() -> void:
+	if _runner or scared:
 		return
-	var hall_n: ServiceHall = d.terminal.service_hall
-	var a3: float = ArchiveRoom.AISLES[2]
-	var back_z := ArchiveRoom.ROW_Z - ArchiveRoom.BAYS * ArchiveRoom.BAY - 0.95          # the back aisle's middle
-	var start := Vector3(ArchiveRoom.ROOM.end.x - 0.6, 0.0, back_z)
-	# the one at his desk or on his bed is gone
-	if boss:
+	scare_armed = true
+
+
+## Coming down E past SCARE_Z (from the records room), the handover heard (guidelines taken before it: he comes the
+## next time you come down E after it): his running steps, round the corner, at you.
+func _scare_due() -> bool:
+	if not Game.flag("handover") or riding or prologue_over:
+		return false
+	var q := hall.to_local(d.player.global_position)
+	var e: Rect2 = ServiceHall.HALLS.e
+	return q.x > e.position.x and q.x < e.end.x and q.z > SCARE_Z and q.z < e.end.y and absf(q.y) < 1.0
+
+
+func _corner_scare() -> void:
+	scare_armed = false
+	scared = true
+	if boss:                                             # (at his desk or asleep on the bed: out of sight from E)
 		if boss.talking:
 			boss._end_talk()
 		boss.queue_free()
-	await d.wait(0.8)
-	_runner = OfficeNpc.create_standing(hall_n, start, PI / 2)
+	_runner = OfficeNpc.create_standing(hall, SCARE_FROM, -PI / 2)
 	_runner.hud = d.ui.hud
-	Geo.seal(_runner)                                    # (lit by the records room's own lamps)
 	boss = _runner
-	var p := hall_n.to_local(d.player.global_position)
-	var stop_z := clampf(p.z - 1.25, back_z + 0.4, ArchiveRoom.ROW_Z - 0.4)
-	_runner.run_path([Vector3(a3, 0.0, back_z), Vector3(a3, 0.0, stop_z)], 3.8)
-	await _runner.arrived
+	# out of S and round the corner without stopping at it, then straight at the spot right in front of you, wherever
+	# you are by then — the path is renewed every frame, his speed carries on and he brakes hard into that spot
+	# (OfficeNpc: a skid if it comes up too soon)
+	var rounded := false
+	var hit := false
+	var stop := SCARE_CORNER
+	var t0 := Time.get_ticks_msec()
+	while is_instance_valid(_runner) and Time.get_ticks_msec() - t0 < 8000:
+		var you := hall.to_local(d.player.global_position)
+		you.y = 0.0
+		var at := _runner.position
+		at.y = 0.0
+		if not rounded and at.distance_to(SCARE_CORNER) < SCARE_ROUND:
+			rounded = true
+		var to := (at if rounded else SCARE_CORNER) - you      # the side he comes at you from
+		to.y = 0.0
+		if not hit:                        # (from the sting on, the spot stays put: if it kept coming toward him
+			stop = you + to / maxf(to.length(), 0.001) * SCARE_GAP     # as you drift on, he could not brake into it)
+		_runner.run_path([stop] if rounded else [SCARE_CORNER, stop], SCARE_SPEED)
+		if rounded and not hit and at.distance_to(you) < SCARE_HIT:
+			hit = true
+			_scare_hit(stop)
+		await get_tree().process_frame
+		if not is_instance_valid(_runner) or not _runner.moving():
+			break
+	if not is_instance_valid(_runner):
+		return
+	_runner.run_path([])
+	if not hit:
+		_scare_hit(stop)
 	Geo.blocker(_runner, Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.34))
-	# the camera in his hand, held out to you; it changes hands on its line
-	var cam := _camera_prop()
-	_runner.hold(cam)
-	Geo.seal(cam)
 	_runner.line_said.connect(func(i: int):
 		if i == CAMERA_LINE:
 			_give_camera())
+	_runner.finished.connect(_go_to_bed)
+	# a breath while he rocks back up out of the stop, then the camera in his hand, held out to you (it changes
+	# hands on its line), and he talks as he straightens up
 	await d.wait(0.35)
+	if not is_instance_valid(_runner):
+		return
+	_runner.hold(_camera_prop())
+	await d.wait(0.3)
+	if not is_instance_valid(_runner):
+		return
 	_runner.say_lines(ARCHIVE_LINES)
+
+
+## His talk over, he goes off to bed (user, 2026-12-01: "관리자 두번째 복도에서 마주쳤을때 카메라 주고 설명 다 한
+## 다음 관리실안에 있는 숙직실로 들어가서 눕는걸로 해줘"): he walks away west along S, up W to the office's door,
+## which opens for him; he goes in, it shuts behind him, and he is lying asleep on the night-duty room's bed from then
+## on (_put_to_bed — as he is after the handover). Out of your way: nothing of him blocks the corridor while he walks.
+## (You in the office when he gets there: the door stays shut, he is simply in bed.)
+func _go_to_bed() -> void:
+	if not is_instance_valid(_runner):
+		return
+	var r := _runner
+	for b in r.find_children("*", "StaticBody3D", true, false):
+		b.queue_free()
+	var door := ServiceHall.ENTRY
+	r.run_path(BED_WALK + [door + Vector3(-0.75, 0.0, 0.0)], BED_WALK_SPEED)
+	await r.arrived
+	if not is_instance_valid(r):
+		return
+	if office_door.side == 0 and not riding and not prologue_over:
+		if not office_door.is_open:
+			office_door.set_open(true)
+		await d.wait(0.7)
+		if not is_instance_valid(r):
+			return
+		r.run_path([door + Vector3(1.25, 0.0, 0.0)], BED_WALK_SPEED)
+		await r.arrived
+	if is_instance_valid(r):
+		r.queue_free()
+	if boss == r:
+		boss = null
+	_runner = null
+	await d.wait(0.15)
+	if office_door.side == 0:
+		office_door.close_soon(0.2)                      # (shuts as soon as nobody stands in the doorway)
+	_put_to_bed()
+
+
+## The moment he is on you: a sting and a low hit — the sting rings on down the corridor (a second copy through the
+## long reverb; on its own it died within a second) and your heart pounds and slowly calms (_pounding_heart) — the
+## view jolts and flinches back, your eyes are pulled to where his face will be when he stops (`stop`, corridor
+## space: aiming at where he was left the view on empty air while he ran on), and for a breath you cannot move.
+func _scare_hit(stop: Vector3) -> void:
+	var p := d.player
+	Snd.play("stinger_hit", 0.0)
+	Snd.play("stinger_hit", -4.0, 0.96, "RevLong")
+	Snd.play("sub_boom", -8.0)
+	_pounding_heart()
+	p.add_shake(0.45)
+	p.look_at_point(hall.to_global(Vector3(stop.x, 1.6, stop.z)), 0.2)
+	var was := p.controls_enabled
+	p.controls_enabled = false
+	var flinch := create_tween()
+	flinch.tween_property(p, "view_drop", 0.07, 0.08).set_trans(Tween.TRANS_SINE)
+	flinch.tween_property(p, "view_drop", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+	await d.wait(0.9)
+	if was and not riding and not prologue_over:
+		p.controls_enabled = true
+
+
+## Your heart after the scare: in at once and fast, then slowing and fading over ~8 s as he talks, so the sting does
+## not drop into silence.
+func _pounding_heart() -> void:
+	if _heart == null:
+		_heart = AudioStreamPlayer.new()
+		_heart.bus = "SFX"
+		add_child(_heart)
+	_heart.stream = Snd.stream("heartbeat_loop")
+	if _heart.stream == null:
+		return
+	_heart.volume_db = -30.0
+	_heart.pitch_scale = 1.45
+	_heart.play()
+	var tw := create_tween()
+	tw.tween_property(_heart, "volume_db", -10.0, 0.25)
+	tw.tween_interval(2.2)
+	tw.tween_property(_heart, "volume_db", -48.0, 6.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_heart.stop)
+	create_tween().tween_property(_heart, "pitch_scale", 1.0, 8.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## A compact camera (its front +Z, top +Y): a dark body with a grip, the lens in a silver ring, a flash window, the
@@ -474,6 +645,22 @@ func _take_light() -> void:
 	Events.notify.emit("[F] 손전등을 켜고 끌 수 있습니다.", "info")
 
 
+## He hands you the file as he tells you to report in it ("(파일을 건네주며) 여기에 정리해서 관리실로 보고해 주시면
+## 되고요."): the guidelines' file — the open case file [Tab] brings up (GuideView). Yours from here (tile bottom right,
+## with its key); its photo log and collected material are in use at once, the guidelines' sheet goes in it once you
+## take them from the records room (user, asked: the file is today's [Tab] file).
+func _give_file() -> void:
+	if Game.has_item("file"):
+		return
+	Game.add_item("file")
+	Snd.play("page_flip", -8.0, 0.9)
+	Snd.play("card_pickup", -8.0)
+	Events.notify.emit("지침서 파일을 받았다.", "good")
+	d.tab_opens = "guide"
+	await d.wait(1.2)
+	Events.notify.emit("[TAB] 지침서 파일을 열 수 있습니다.", "info")
+
+
 ## He hands you the radio as he tells you what it is for: it goes in your belongings (the tile bottom right), a toast
 ## says so, a pickup and the radio's own click (user: "무전기를 얻었다는 표시가 있었으면").
 func _give_radio() -> void:
@@ -503,9 +690,9 @@ func _lift_refused(_i: int) -> void:
 	_power_tasks = true
 	await d.wait(0.6)
 	if not power_found:
-		d.ui.hud.task_show(TASK_POWER_FIND)
+		d.task(TASK_POWER_FIND)
 	if not lift_powered:
-		d.ui.hud.task_show(TASK_POWER_ON)
+		d.task(TASK_POWER_ON)
 
 
 func _power_room_opened() -> void:
@@ -513,15 +700,19 @@ func _power_room_opened() -> void:
 		return
 	power_found = true
 	Game.set_flag("power_found")
-	d.ui.hud.task_done(TASK_POWER_FIND)
+	d.task_done(TASK_POWER_FIND)
 
 
 func _power_switched_on() -> void:
 	lift_powered = true
 	power_found = true
 	Game.set_flag("lift_power")
-	d.ui.hud.task_done(TASK_POWER_FIND)
-	d.ui.hud.task_done(TASK_POWER_ON)
+	d.task_done(TASK_POWER_FIND)
+	d.task_done(TASK_POWER_ON)
+	# the panel spat sparks as it came on (PowerRoom._spark_burst): you think it through, a subtitle of your own
+	# at the bottom that goes again (user: "불꽃 튀기면서 전력이 불안정 하다는 설명 아래 띄워주고 사라지게")
+	await d.wait(0.8)
+	Events.subtitle.emit("self", POWER_THOUGHT, 3.4)
 
 
 # --------------------------------------------------------------------------------------------
@@ -546,21 +737,25 @@ func _ride(f: int) -> void:
 
 
 ## It breaks down: a bang, the light red, the alarm, the car shaking, the floor screen running wild (in _process);
-## the escape box's latch can be turned now.
+## the escape hammer can be taken from its clip now, and the escape box's glass broken.
 func _break_down() -> void:
 	var lift := d.terminal.lift
 	emergency = true
 	emergency_t = 0.0
+	Snd.set_music("", 0.5)                               # (the room tone goes with the bang)
 	Snd.play("lift_bang", -1.0, 1.0, "SFX")
 	Snd.play("sub_boom", -6.0, 0.9, "SFX")
 	d.player.add_shake(0.9)
 	lift.motor_to(-7.0, 0.3, 0.72)
 	lift.car_light(RED, 1.1)
-	_siren = _loop_player("lift_siren_loop", -9.0)
+	# the alarm: the user's recording (2026-12-13: "freesound_community-alarm-1-with-reverberation-30031.mp3 엘리베이터
+	# 고장났을 때 나는 소리"), a bell ringing once a second in a hall, looped seamlessly over 13 rings (lift_alarm_loop)
+	_siren = _loop_player("lift_alarm_loop", 2.0)        # (user: "좀 더 키워줘": was -4)
 	_rattle = _loop_player("lift_shake_loop", -5.0)
 	var esc := _esc()
-	(esc.lock_use as Interactable).enabled = true
-	(esc.lock_use as Interactable).collision_layer = Geo.LAYER_INTERACT
+	for key: String in ["hammer_use", "glass_use"]:
+		(esc[key] as Interactable).enabled = true
+		(esc[key] as Interactable).collision_layer = Geo.LAYER_INTERACT
 
 
 func _esc() -> Dictionary:
@@ -577,34 +772,72 @@ func _loop_player(sound: String, db: float) -> AudioStreamPlayer:
 	return p
 
 
-## [E] on the escape box's latch: stiff, it gives a third of a quarter turn a press; on the last the lid springs open
-## and the lever inside can be pulled.
-func _turn_latch() -> void:
-	if not emergency or latch_turns >= LATCH_TURNS:
+## [E] on the escape hammer in its clip: it snaps out into your hand (an item from now on — Wake breaks the stairs'
+## padlock with it).
+func _take_hammer() -> void:
+	if not emergency or has_hammer:
 		return
-	latch_turns += 1
+	has_hammer = true
 	var esc := _esc()
-	var latch: Node3D = esc.latch
-	Snd.play_at("lift_latch", latch.global_position, -3.0, randf_range(0.9, 1.05), 3.0)
-	latch.create_tween().tween_property(latch, "rotation:z", -PI / 2 * latch_turns / LATCH_TURNS, 0.14).set_trans(Tween.TRANS_BACK)
-	if latch_turns < LATCH_TURNS:
+	var use := esc.hammer_use as Interactable
+	use.enabled = false
+	use.collision_layer = 0
+	(esc.hammer as Node3D).visible = false
+	Snd.play_at("hammer_take", (esc.hammer as Node3D).global_position, -3.0, 1.0, 3.0)
+	Game.add_item("hammer")
+	Events.notify.emit("비상 망치를 챙겼다.", "good")
+	(esc.glass_use as Interactable).prompt = "망치로 유리 깨기"
+
+
+## [E] on the escape box's glass. With the hammer: you step up to it and smash it — cracked by the first blow, gone with
+## the second (GLASS_HITS), the pieces on the floor — and the lever inside can be pulled. Without: a knock with your
+## fist, and the thought (BARE_THOUGHT, not more often than every 4 s).
+func _hit_glass() -> void:
+	if not emergency or glass_broken or smashing:
 		return
-	var lock_use := esc.lock_use as Interactable
-	lock_use.enabled = false
-	lock_use.collision_layer = 0
-	await d.wait(0.18)
-	Snd.play_at("padlock_open", latch.global_position, -4.0, 0.9, 3.0)
-	var lid: Node3D = esc.lid
-	lid.create_tween().tween_property(lid, "rotation:y", -1.95, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	lid_open = true
+	var esc := _esc()
+	var glass: Node3D = esc.glass
+	if not has_hammer:
+		Snd.play_at("glass_knock", glass.global_position, -2.0, randf_range(0.95, 1.05), 3.0)
+		d.player.add_shake(0.04)
+		if Time.get_ticks_msec() - _bare_at > 4000:
+			_bare_at = Time.get_ticks_msec()
+			Events.subtitle.emit("self", BARE_THOUGHT, 2.6)
+		return
+	smashing = true
+	var p := d.player
+	var use := esc.glass_use as Interactable
+	use.enabled = false
+	use.collision_layer = 0
+	p.cutscene = true
+	var box: Node3D = esc.root
+	var aim := glass.global_position + box.global_basis.z * 0.004
+	await Hammer.approach(p, aim, box.global_basis.z)
+	if not emergency:
+		return
+	var on_hit := func(k: int) -> void:
+		if k == 0:
+			Snd.play_at("glass_crack", aim, 0.0, randf_range(0.97, 1.03), 3.0)
+			Lift.escape_crack(esc)
+		else:
+			Snd.play_at("glass_shatter", aim, 0.0, 1.0, 4.0)
+			Lift.escape_shatter(esc)
+			p.add_shake(0.12)
+	await Hammer.smash(p, GLASS_HITS, on_hit, p.camera.global_position.distance_to(aim))
+	if not emergency:
+		return
+	Hammer.stand_up(p)
+	p.cutscene = false
+	smashing = false
+	glass_broken = true
 	var lever_use := esc.lever_use as Interactable
 	lever_use.enabled = true
 	lever_use.collision_layer = Geo.LAYER_INTERACT
 
 
-## [E] on the lever: pulled hard; the emergency brake bites.
+## [E] on the lever: pulled down hard; the emergency brake bites.
 func _pull_lever() -> void:
-	if not emergency or not lid_open or pulled:
+	if not emergency or not glass_broken or pulled:
 		return
 	pulled = true
 	var esc := _esc()
@@ -612,7 +845,7 @@ func _pull_lever() -> void:
 	lever_use.enabled = false
 	lever_use.collision_layer = 0
 	var lever: Node3D = esc.lever
-	lever.create_tween().tween_property(lever, "rotation:x", 1.25, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	Lift.escape_pull(esc)
 	Snd.play_at("lift_lever", lever.global_position, -2.0, 1.0, 3.0)
 	await d.wait(0.25)
 	_stop_car()
@@ -667,7 +900,7 @@ func _fall() -> void:
 	var p := d.player
 	emergency = false
 	failed = true
-	for key: String in ["lock_use", "lever_use"]:
+	for key: String in ["hammer_use", "glass_use", "lever_use"]:
 		var u := _esc()[key] as Interactable
 		u.enabled = false
 		u.collision_layer = 0
@@ -763,103 +996,23 @@ func _letter() -> void:
 
 
 # --------------------------------------------------------------------------------------------
-## The office's door on the west corridor: the corridors' copy of it (ServiceHall.entry) and the office's own
-## (Terminal.sec_entry) open and shut together; while it stands open, the side you are on shows the other through it
-## (PortalView on the dark box behind the corridor's copy / on the dark vestibule outside the office's), and walking
-## through carries you across. It shuts by itself behind you.
+## The office's door on the west corridor (OfficeDoor: both copies together, a view through it each way, carried across
+## as you walk through, shutting itself behind you). Opened from the corridor the first time: the office is found.
 func _build_door() -> void:
-	var t := d.terminal
-	var env: Environment = null
-	for we: WorldEnvironment in d.world.find_children("*", "WorldEnvironment", true, false):
-		env = we.environment
-	_in_view = PortalView.create(hall, _hall_frame(), _office_frame(), d.player.camera, env)
-	for m: MeshInstance3D in hall.entry_closet:
-		m.material_override = _in_view.surface_material()
-	_out_view = PortalView.create(t, _office_frame(), _hall_frame(), d.player.camera, env)
-	for m: MeshInstance3D in t.sec_vestibule:
-		m.material_override = _out_view.surface_material()
-		m.layers = Geo.VIS_PORTAL_HIDDEN               # (the corridor's view of the office looks through it)
-	for door: Dictionary in [hall.entry, t.sec_entry]:
-		(door.leaf as Node3D).visible = true
-		(door.leaf as Node3D).rotation.y = 0.0
-		(door.block as StaticBody3D).collision_layer = Geo.LAYER_WORLD
-		var use := door.use as Interactable
-		use.prompt = "문 열기"
-		use.enabled = true
-		use.callback = _toggle
-	t.sec_reader.interactable.enabled = false
-	var into := Geo.area(hall, ServiceHall.ENTRY + Vector3(0.8, 1.0, 0.0), Vector3(0.6, 2.0, 1.0))
-	into.body_entered.connect(func(body):
-		if body == d.player and _door_open and _side == 0 and not _crossing:
-			_cross.call_deferred(1))
-	var out := Geo.area(t, Vector3(-23.2, 1.0, Terminal.SEC_ENTRY_Z), Vector3(0.6, 2.0, 1.0))
-	out.body_entered.connect(func(body):
-		if body == d.player and _door_open and _side == 1 and not _crossing:
-			_cross.call_deferred(0))
+	office_door = OfficeDoor.create(d)
+	office_door.opened.connect(func(from_side: int):
+		if from_side == 0 and not _found:
+			_found = true
+			Game.set_flag("office_found")
+			d.ui.hud.task_done(TASK_FIND))               # found it: ticked, and the line goes (user)
+	office_door.crossed.connect(_crossed)
 
 
-func _office_frame() -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, -PI / 2), (d.terminal.sec_entry.root as Node3D).global_position)
-
-
-func _hall_frame() -> Transform3D:
-	return hall.entry_frame()
-
-
-func _toggle() -> void:
-	if _crossing:
-		return
-	_set_door(not _door_open)
-
-
-func _set_door(open: bool) -> void:
-	if not open and _in_doorway():
-		return
-	_door_open = open
-	var t := d.terminal
-	if open and _side == 0 and not _found:
-		_found = true
-		Game.set_flag("office_found")
-		d.ui.hud.task_done(TASK_FIND)                    # found it: ticked, and the line goes (user)
-	for door: Dictionary in [t.sec_entry, hall.entry]:
-		t.swing_door(door, 84.0 if open else 0.0, 0.9 if open else 0.6)
-		(door.use as Interactable).prompt = "문 닫기" if open else "문 열기"
-	var here: Node3D = hall.entry.root if _side == 0 else t.sec_entry.root
-	Snd.play_at("door_heavy" if open else "door_slam", here.global_position + Vector3(0, 1.0, 0), -10.0 if open else -13.0, 1.1, 5.0)
-	_views()
-
-
-func _views() -> void:
-	_in_view.set_active(_door_open and _side == 0)
-	_out_view.set_active(_door_open and _side == 1)
-
-
-## Standing in the doorway (either copy): the door will not shut on you.
-func _in_doorway() -> bool:
-	var p := d.player.global_position
-	for r: Node3D in [hall.entry.root, d.terminal.sec_entry.root]:
-		var q := r.global_transform.affine_inverse() * p
-		if absf(q.x) < 0.7 and absf(q.z) < 0.75 and absf(q.y) < 2.0:
-			return true
-	return false
-
-
-## Through the door: the same spot, heading and pace on the other side.
-func _cross(to: int) -> void:
-	_crossing = true
-	if to == 1:
-		Lift.carry(d.player, _hall_frame(), _office_frame())
-	else:
-		Lift.carry(d.player, _office_frame(), _hall_frame())
-	_side = to
-	d.player.zone_override = "" if to == 1 else "servicehall"
+func _crossed(to: int) -> void:
 	if to == 1:
 		in_office = true
 	elif boss.talked and not boss.asleep and not boss.standing:
 		_to_bed()
-	_views()
-	_close_t = 1.4
-	_crossing = false
 
 
 ## He has gone to rest (his last line): once you are out of the office after the handover, he is asleep on the
@@ -878,15 +1031,36 @@ func _put_to_bed() -> void:
 
 
 func _process(delta: float) -> void:
+	if scare_armed and _scare_due():
+		_corner_scare()
+	if not Game.flag("archive_knock"):
+		_knock_check()
 	if emergency:
 		_breaking_down(delta)
-	if _door_open and _close_t > 0.0:
-		_close_t -= delta
-		if _close_t <= 0.0:
-			if _in_doorway():
-				_close_t = 0.5
-			else:
-				_set_door(false)
+
+
+## Near the records room's shut door the first time: a knock from inside it (see KNOCK_NEAR).
+func _knock_check() -> void:
+	if not (d.terminal is Terminal):                    # (the level bake strips the scripts while this still runs)
+		return
+	var hall := d.terminal.service_hall
+	var door: Dictionary = hall.doors_by["자료실"]
+	if door.get("open", false):
+		Game.set_flag("archive_knock")              # (opened before anyone knocked: no knock any more)
+		return
+	var at := hall.to_global(Vector3(ArchiveRoom.DOOR_X, 1.25, ArchiveRoom.DOOR_Z - 0.35))
+	if d.player.global_position.distance_to(at) > KNOCK_NEAR:
+		return
+	Game.set_flag("archive_knock")
+	Snd.play_at(Snd.KNOCK, at, -2.0, 1.0, 5.0, 30.0)
+	var leaf: Node3D = door.leaf
+	var tw := leaf.create_tween()
+	var t := 0.0
+	for k: float in KNOCK_AT:
+		tw.tween_interval(maxf(0.0, k - t))
+		tw.tween_property(leaf, "rotation:y", deg_to_rad(0.35), 0.03)
+		tw.tween_property(leaf, "rotation:y", 0.0, 0.06)
+		t = k + 0.09
 
 
 ## The minute after the breakdown: the car shaking harder as it runs out (jolts now and then), the red light
@@ -916,13 +1090,3 @@ func _breaking_down(delta: float) -> void:
 		_scr_t = randf_range(0.08, 0.4) * (1.0 - 0.6 * k)
 		var arrows := ["▲", "▼", "", "▼"]
 		lift.show_text(SCRAMBLE[randi() % SCRAMBLE.size()], arrows[randi() % arrows.size()])
-
-
-## Down to the lounge by the lift or the stairs, or back up: the floor you are on is lit.
-func _crossed(to_lounge: bool) -> void:
-	var t := d.terminal
-	for zn: String in ["hall", "shops", "airhall"]:
-		t.set_zone_light(zn, to_lounge, true)
-		(t.zones[zn] as LightZone).night_dim = Chapter1.HUB_DIM.get(zn, 0.62)
-	hall.zone.set_on(not to_lounge, true)
-	t.set_zone_light("secoffice", not to_lounge, true)

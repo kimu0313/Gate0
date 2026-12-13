@@ -1,13 +1,12 @@
 class_name StoryDirector
 extends Node
-## Runs the part of the story being played (Game.chapter): the game, Shift1 (the old Prologue and Chapter1 are out of
-## the game — user — and only start from the debug flags). Holds the world and gives the part scripts their vocabulary: objectives (text only — no markers), a
+## Runs the part of the story being played (Game.chapter): Shift1 (the prologue) or Wake. Holds the world and gives
+## the part scripts their vocabulary: objectives (text only — no markers), a
 ## sound that leads the way to the next thing to do (guide), radio calls, the PA from a speaker, waits and cutscene
 ## holds, and being caught. The inspector has no lines of their own and sounds get no captions.
 
 var world: Node3D
 var terminal: Terminal
-var bridge: JetBridge
 var player: Player
 var ui: GameUI
 var part: StoryScript
@@ -38,22 +37,42 @@ const GUIDE_FOCUS_DB := 6.0
 func setup(w: Node3D) -> void:
 	world = w
 	terminal = w.terminal
-	bridge = w.bridge
 	player = w.player
 	ui = w.ui
-	match Game.chapter:
-		"ch1":
-			part = Chapter1.new()                      # (out of the game: debug flags only)
-		"prologue":
-			part = Prologue.new()                      # (out of the game: debug flags only)
-		"wake":
-			part = Wake.new()                          # after the prologue: you come round in the lift
-		_:
-			part = Shift1.new()
+	part = _make(Game.chapter)
 	part.name = "Part_" + Game.chapter
 	part.d = self
 	add_child(part)
 	part.setup()
+
+
+static func _make(chapter: String) -> StoryScript:
+	match chapter:
+		"wake":
+			return Wake.new()                          # after the prologue: you come round in the lift
+		"baggage":
+			return BaggageStory.new()                  # B1: the baggage hall and the storage room
+		_:
+			return Shift1.new()
+
+
+## Goes straight on into `chapter` without a reload (Wake: the lift has carried you down to B1): the part that is
+## playing is let go, the next one sets up on the world as it stands (`live`) and runs; its start is a checkpoint.
+func switch_to(chapter: String) -> void:
+	ui.hud.choice_hide()                                  # (a reply still on offer goes with the old part)
+	var old := part
+	Game.chapter = chapter
+	Game.checkpoint = ""
+	part = _make(chapter)
+	part.name = "Part_" + chapter
+	part.d = self
+	part.set_meta("live", true)
+	add_child(part)
+	part.setup()
+	Game.set_checkpoint("")
+	if old:
+		old.queue_free()
+	await part.run()
 
 
 func start() -> void:
@@ -73,6 +92,23 @@ func objective(text: String) -> void:
 func clear_objective() -> void:
 	objective_text = ""
 	ui.hud.set_marker(null)
+
+
+## The to-do list on screen (top left) only ever reads the first four lines — the office, the manager, the uniform and
+## the flashlight (user, 2026-12-11: "왼쪽 위에 뜨는 ui는 옷이랑 손전등 까지만 표시해줘. 그 이후로는 플레이어가 알아서
+## 찾아갔으면 좋겠어"). Every later step is only recorded here, like objective_text: the beat the story and the
+## story-test bots follow, nothing on screen. `tasks`: text → done.
+var tasks := {}
+
+
+func task(text: String) -> void:
+	if not tasks.has(text):
+		tasks[text] = false
+
+
+func task_done(text: String) -> void:
+	if tasks.has(text):
+		tasks[text] = true
 
 
 # --- the way by ear ----------------------------------------------------------------------------
@@ -144,6 +180,35 @@ func radio(who: String, text: String, hold := 0.0) -> void:
 	Snd.radio_static(false)
 	Snd.play("radio_off", -12.0, 1.0, "SFX")
 	await wait(0.35)
+
+
+## What you say back on the radio: you key it (its click), your line goes out (subtitled "RADIO · 나", no voice),
+## you let go. Await it.
+func radio_reply(text: String) -> void:
+	var d := _dur(text)
+	Snd.play("radio_on", -14.0, 1.1, "SFX")
+	Events.subtitle.emit("radio", "%s|%s" % ["나", text], d)
+	await wait(d)
+	Snd.play("radio_off", -14.0, 1.1, "SFX")
+	await wait(0.5)
+
+
+## Offers `options` (what you can say back, Hud.choice_show) and waits for one: returns its index. The controls stay
+## yours meanwhile. If the story moves on to another part first (switch_to takes the replies away), the waiting part's
+## coroutine is parked for good instead of waking up in a part that is gone.
+func choose(options: Array) -> int:
+	var hud := ui.hud
+	var asker := part
+	var picked := [-1]
+	var on_pick := func(i: int) -> void: picked[0] = i
+	hud.choice_made.connect(on_pick, CONNECT_ONE_SHOT)
+	hud.choice_show(options)
+	await until(func() -> bool: return picked[0] >= 0 or part != asker)
+	if picked[0] < 0:
+		if hud.choice_made.is_connected(on_pick):
+			hud.choice_made.disconnect(on_pick)
+		await _halt
+	return picked[0]
 
 
 ## A PA announcement from a speaker at `pos` (chime, the voice clips with their subtitles, closing chime), through the

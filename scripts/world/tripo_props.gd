@@ -92,3 +92,52 @@ static func face_z(n: Node3D, min_y := -INF) -> float:
 				if p.y >= min_y and p.z > best:
 					best = p.z
 	return best
+
+
+## Splits a placed prop's meshes at local height `cut_y` (by each triangle's middle) and returns a pivot Node3D
+## holding what is above it, on the vertical axis through the prop's own origin: an office chair's seat and back
+## swivel on it while its base and casters stay put (user: "의자랑 몸 전체가 돌아가게"). Cut through the gas
+## column, which runs up the origin, so turning the top leaves the column whole. The meshes are this prop's own
+## copies (the GLB's mesh is shared by every copy of it).
+static func swivel(n: Node3D, cut_y: float) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "Swivel"
+	n.add_child(pivot)
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if mi.get_parent() == pivot:
+			continue
+		var xf := Transform3D()
+		var p: Node = mi
+		while p != n:
+			xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		var low := ArrayMesh.new()
+		var high := ArrayMesh.new()
+		for s in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+			var lo := PackedInt32Array()
+			var hi := PackedInt32Array()
+			for t in range(0, idx.size(), 3):
+				var mid := (xf * v[idx[t]] + xf * v[idx[t + 1]] + xf * v[idx[t + 2]]) / 3.0
+				var into := hi if mid.y > cut_y else lo
+				into.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			for pair: Array in [[low, lo], [high, hi]]:
+				if (pair[1] as PackedInt32Array).is_empty():
+					continue
+				var b := a.duplicate()
+				b[Mesh.ARRAY_INDEX] = pair[1]
+				(pair[0] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+				var m := mi.mesh.surface_get_material(s)
+				if m:
+					(pair[0] as ArrayMesh).surface_set_material((pair[0] as ArrayMesh).get_surface_count() - 1, m)
+		mi.mesh = low
+		var top := MeshInstance3D.new()
+		top.mesh = high
+		top.material_override = mi.material_override
+		top.layers = mi.layers
+		top.cast_shadow = mi.cast_shadow
+		pivot.add_child(top)
+		top.transform = xf
+	return pivot

@@ -264,7 +264,7 @@ func unlock() -> void:
 
 ## Locked: the push bars go down, the leaves knock against the latch and the chain, and stay shut.
 func rattle() -> void:
-	Snd.play_at(Snd.variant("door_rattle"), gate_door.global_position + Vector3(0, 1.0, 0.1), -2.0, randf_range(0.95, 1.05), 5.0)
+	Terminal.locked_sound(gate_door.global_position + Vector3(0, 1.0, 0.1))
 	Snd.play_at("chain_drop", _chain.global_position + Vector3(0, 1.0, 0.1), -18.0, 1.6, 4.0)
 	FireDoor.jiggle(_leaves, 1.0)
 

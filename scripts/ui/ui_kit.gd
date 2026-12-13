@@ -5,21 +5,21 @@ extends RefCounted
 ## PAPER (rulebook, documents) and BOARDING (what the UI turns into as erosion rises).
 
 # --- palette ---------------------------------------------------------------------------------
-const INK_0 := Color("0b0e12")      # ground
-const INK_1 := Color("12161c")      # panel
-const INK_2 := Color("1a2028")      # raised
-const LINE := Color("2a323d")
-const TEXT := Color("e8eaed")
-const TEXT_DIM := Color("9aa3ae")
-const TEXT_MUTE := Color("7c8590")
-const BODY := Color("c5cad1")
-const SIGNAL := Color("1e40af")     # deep blue: orders, interaction, wayfinding (fills, bars, selected rows)
-const SIGNAL_TEXT := Color("6e9cff") # the same signal blue for text, thin lines and icons on dark grounds
-const SIGNAL_INK := Color("f4f6fb")  # text and icons drawn on a SIGNAL fill
-const OPS := Color("6cc4ff")        # radio, system information
-const CLEAR := Color("3fd0b0")      # normal, done
-const ALERT := Color("ff4b3e")      # anomaly, danger
-const WARN := Color("ff8a3d")
+const INK_0 := Color("0a0a09")      # ground (warm near-black: no blue in the UI since the 2026-12-11 horror restyle)
+const INK_1 := Color("121211")      # panel
+const INK_2 := Color("1a1918")      # raised
+const LINE := Color("2e2c29")
+const TEXT := Color("ece8e0")      # bone white
+const TEXT_DIM := Color("a39e95")
+const TEXT_MUTE := Color("85817a")
+const BODY := Color("cbc6bc")
+const SIGNAL := Color("b8b2a6")     # fills, bars, toggles: a quiet bone grey (was the deep blue accent; B · 정적 has no accent colour)
+const SIGNAL_TEXT := Color("f2efe8") # the "lit" text, thin lines and icons on dark grounds
+const SIGNAL_INK := Color("141311")  # text and icons drawn on a SIGNAL fill (dark: SIGNAL is a light bone grey now)
+const OPS := Color("c2bdb3")        # radio, system information
+const CLEAR := Color("c9c4b8")      # normal, done
+const ALERT := Color("d2473b")      # danger: the one colour left
+const WARN := Color("c98a4a")
 const EXIT := Color("22c55e")
 const SCREEN := Color("0a1017")     # tablet screen
 const SCREEN_2 := Color("0f1720")
@@ -31,10 +31,10 @@ const PAPER_INK := Color("1c1b1a")
 const STAMP_RED := Color("b3261e")
 const NAVY := Color("0f2350")
 const NAVY_TEXT := Color("f4f2ec")
-const SHADE := Color(0.035, 0.043, 0.055, 0.88)
+const SHADE := Color(0.04, 0.038, 0.035, 0.88)
 
 # legacy names kept for older call sites
-const C_BG := Color(0.035, 0.045, 0.06, 0.96)
+const C_BG := Color(0.04, 0.038, 0.035, 0.96)
 const C_PANEL := INK_1
 const C_LINE := LINE
 const C_TEXT := TEXT
@@ -124,12 +124,11 @@ static func boxm(bg: Color, margins: Vector4, border := Color(0, 0, 0, 0), borde
 	return s
 
 
-## Modal panel in the sign style: dark plate with a signal-blue top edge and a soft shadow
-## (chapter select, settings).
+## Modal panel: a dark plate with one faint hairline along its top and a soft shadow (settings, confirm).
 static func sign_panel(pad := Vector4(40, 34, 40, 34), accent := SIGNAL) -> StyleBoxFlat:
-	var s := boxm(Color(0.047, 0.058, 0.075, 0.97), pad)
-	s.border_width_top = 4
-	s.border_color = accent
+	var s := boxm(Color(0.045, 0.043, 0.04, 0.96), pad)
+	s.border_width_top = 1
+	s.border_color = Color(accent, 0.45)
 	s.shadow_color = Color(0, 0, 0, 0.5)
 	s.shadow_size = 28
 	s.shadow_offset = Vector2(0, 12)
@@ -150,12 +149,12 @@ static func theme() -> Theme:
 	t.set_color("font_color", "Label", TEXT)
 	# buttons
 	t.set_stylebox("normal", "Button", box(INK_2, LINE, 0, 1, 16))
-	t.set_stylebox("hover", "Button", box(Color("222a35"), SIGNAL, 0, 2, 16))
-	t.set_stylebox("pressed", "Button", box(Color("151a21"), SIGNAL, 0, 2, 16))
-	t.set_stylebox("disabled", "Button", box(Color("10141a"), Color("1c222b"), 0, 1, 16))
+	t.set_stylebox("hover", "Button", box(Color("26241f"), SIGNAL, 0, 2, 16))
+	t.set_stylebox("pressed", "Button", box(Color("181714"), SIGNAL, 0, 2, 16))
+	t.set_stylebox("disabled", "Button", box(Color("121110"), Color("1f1d1a"), 0, 1, 16))
 	t.set_stylebox("focus", "Button", empty_box())
 	# sliders
-	var track := box(Color("232b36"), Color(0, 0, 0, 0), 0, 0, 0)
+	var track := box(Color("2a2825"), Color(0, 0, 0, 0), 0, 0, 0)
 	track.content_margin_top = 3
 	track.content_margin_bottom = 3
 	t.set_stylebox("slider", "HSlider", track)
@@ -179,8 +178,8 @@ static func theme() -> Theme:
 		img.fill_rect(Rect2i(30, 4, 22, 20), SIGNAL_INK)))
 	# OFF must read as "off", not "disabled": outlined track with a bright knob
 	t.set_icon("unchecked", "CheckButton", _tex("switch_off2", Vector2i(56, 28), func(img: Image):
-		img.fill(Color("6b7480"))
-		img.fill_rect(Rect2i(2, 2, 52, 24), Color("1d242d"))
+		img.fill(Color("75706a"))
+		img.fill_rect(Rect2i(2, 2, 52, 24), Color("1f1d1a"))
 		img.fill_rect(Rect2i(5, 5, 20, 18), TEXT)))
 	t.set_icon("checked_disabled", "CheckButton", t.get_icon("checked", "CheckButton"))
 	t.set_icon("unchecked_disabled", "CheckButton", t.get_icon("unchecked", "CheckButton"))
@@ -195,14 +194,14 @@ static func theme() -> Theme:
 	t.set_constant("h_separation", "CheckButton", 18)
 	# scrollbars
 	t.set_stylebox("scroll", "VScrollBar", boxm(Color(1, 1, 1, 0.03), Vector4(3, 0, 3, 0)))
-	t.set_stylebox("grabber", "VScrollBar", box(Color("3a4552"), Color(0, 0, 0, 0), 0, 0, 3))
+	t.set_stylebox("grabber", "VScrollBar", box(Color("45413b"), Color(0, 0, 0, 0), 0, 0, 3))
 	t.set_stylebox("grabber_highlight", "VScrollBar", box(TEXT_MUTE, Color(0, 0, 0, 0), 0, 0, 3))
 	t.set_stylebox("grabber_pressed", "VScrollBar", box(SIGNAL, Color(0, 0, 0, 0), 0, 0, 3))
 	t.set_stylebox("scroll", "HScrollBar", boxm(Color(1, 1, 1, 0.03), Vector4(0, 3, 0, 3)))
-	t.set_stylebox("grabber", "HScrollBar", box(Color("3a4552"), Color(0, 0, 0, 0), 0, 0, 3))
+	t.set_stylebox("grabber", "HScrollBar", box(Color("45413b"), Color(0, 0, 0, 0), 0, 0, 3))
 	t.set_stylebox("panel", "ScrollContainer", empty_box())
 	# line edit
-	t.set_stylebox("normal", "LineEdit", boxm(Color("0d1116"), Vector4(18, 10, 18, 10), LINE, 2))
+	t.set_stylebox("normal", "LineEdit", boxm(Color("0e0d0c"), Vector4(18, 10, 18, 10), LINE, 2))
 	t.set_stylebox("focus", "LineEdit", boxm(Color(0, 0, 0, 0), Vector4(18, 10, 18, 10), SIGNAL, 2))
 	t.set_color("font_color", "LineEdit", TEXT)
 	t.set_color("font_placeholder_color", "LineEdit", TEXT_MUTE)
@@ -284,14 +283,14 @@ static func caption(text: String, color := TEXT_MUTE, size := MIN_TEXT) -> Label
 
 
 ## Default keys named in game text, mapped to their action so a rebound key is shown instead.
-const _KEY_ACTIONS := {"TAB": "tablet", "E": "interact", "F": "flashlight", "C": "close_eyes", "SHIFT": "sprint"}
+const _KEY_ACTIONS := {"TAB": "tablet", "E": "interact", "F": "flashlight", "C": "close_eyes", "SHIFT": "sprint", "CTRL": "crouch"}
 
 
-## BBCode for rich text that mentions keys: "[Tab] 태블릿" draws Tab as a pale key cap, matching
-## keycap(), and follows the player's bindings; any other "[" is escaped so bracketed words
-## ("[표시 테스트]") stay literal.
+## BBCode for rich text that mentions keys: "[Tab] 태블릿" shows the key as a brighter bracketed "[Tab]" (no filled cap:
+## the quiet UI of the 2026-12-11 restyle) and follows the player's bindings; any other "[" is escaped so bracketed
+## words ("[표시 테스트]") stay literal.
 static func key_bbcode(text: String) -> String:
-	var re := RegEx.create_from_string("\\[(Tab|TAB|Esc|ESC|Shift|SHIFT|Enter|ENTER|LMB|RMB|[A-Z0-9])\\]")
+	var re := RegEx.create_from_string("\\[(Tab|TAB|Esc|ESC|Shift|SHIFT|Ctrl|CTRL|Enter|ENTER|LMB|RMB|[A-Z0-9])\\]")
 	var out := ""
 	var at := 0
 	for m in re.search_all(text):
@@ -299,7 +298,7 @@ static func key_bbcode(text: String) -> String:
 		if _KEY_ACTIONS.has(k):
 			k = Game.key_label(_KEY_ACTIONS[k])
 		out += text.substr(at, m.get_start() - at).replace("[", "[lb]")
-		out += "[bgcolor=#e8eaedf0][color=#0b0e12][b] %s [/b][/color][/bgcolor] " % k
+		out += "[color=#f7f4ee][b][lb]%s[rb][/b][/color]" % k
 		at = m.get_end()
 	return out + text.substr(at).replace("[", "[lb]")
 
@@ -334,10 +333,10 @@ static func button(text: String, size := 20, cb := Callable(), accent := SIGNAL)
 	b.add_theme_color_override("font_hover_pressed_color", accent)
 	b.add_theme_color_override("font_disabled_color", Color(0.4, 0.42, 0.46))
 	b.add_theme_stylebox_override("normal", box(INK_2, LINE, 0, 1, 18))
-	b.add_theme_stylebox_override("hover", box(Color("222a35"), accent, 0, 2, 18))
-	b.add_theme_stylebox_override("pressed", box(Color("151a21"), accent, 0, 2, 18))
-	b.add_theme_stylebox_override("hover_pressed", box(Color("151a21"), accent, 0, 2, 18))
-	b.add_theme_stylebox_override("disabled", box(Color("10141a"), Color("1c222b"), 0, 1, 18))
+	b.add_theme_stylebox_override("hover", box(Color("26241f"), accent, 0, 2, 18))
+	b.add_theme_stylebox_override("pressed", box(Color("181714"), accent, 0, 2, 18))
+	b.add_theme_stylebox_override("hover_pressed", box(Color("181714"), accent, 0, 2, 18))
+	b.add_theme_stylebox_override("disabled", box(Color("121110"), Color("1f1d1a"), 0, 1, 18))
 	b.add_theme_stylebox_override("focus", empty_box())
 	if cb.is_valid():
 		b.pressed.connect(cb)
@@ -368,29 +367,22 @@ static func _wire_sounds(b: BaseButton) -> void:
 
 ## Text/icon colour that reads on a filled background: dark ink on light fills, near-white on dark ones.
 static func ink_on(bg: Color) -> Color:
-	return INK_0 if bg.get_luminance() > 0.4 else SIGNAL_INK
+	return INK_0 if bg.get_luminance() > 0.4 else Color("f4f1ea")
 
 
-## Keyboard key cap, e.g. [E] [TAB].
-## `light`: solid pale cap for primary prompts; dark outlined cap for quiet guides.
+## Keyboard key cap, e.g. [E] [TAB]: a thin outline round the key, a circle for one letter and a pill for longer
+## names (no filled cap since the 2026-12-11 restyle). `light`: the brighter line for primary prompts.
 static func keycap(text: String, size := 18, light := true) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb: StyleBoxFlat
-	if light:
-		sb = boxm(Color(TEXT, 0.94), Vector4(size * 0.42, size * 0.1, size * 0.42, size * 0.22))
-		sb.border_width_bottom = maxi(2, int(size * 0.18))
-		sb.border_color = Color("8f98a3")
-	else:
-		sb = boxm(Color(1, 1, 1, 0.07), Vector4(size * 0.42, size * 0.1, size * 0.42, size * 0.2))
-		sb.set_border_width_all(1)
-		sb.border_width_bottom = maxi(2, int(size * 0.18))
-		sb.border_color = Color(1, 1, 1, 0.42)
-	sb.set_corner_radius_all(maxi(2, int(size * 0.2)))
+	var sb := boxm(Color(0, 0, 0, 0.18), Vector4(size * 0.45, size * 0.12, size * 0.45, size * 0.16))
+	sb.set_border_width_all(1)
+	sb.border_color = Color(TEXT, 0.78 if light else 0.42)
+	sb.set_corner_radius_all(int(size * 0.85))
 	sb.anti_aliasing = true
 	p.add_theme_stylebox_override("panel", sb)
 	p.custom_minimum_size = Vector2(size * 1.7, size * 1.7)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := label(text, size, INK_0 if light else TEXT, "display", 700)
+	var l := label(text, int(size * 0.82), TEXT if light else TEXT_DIM, "sans", 500)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)

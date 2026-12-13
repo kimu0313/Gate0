@@ -1,13 +1,15 @@
 class_name SignRow
 extends Button
-## Wayfinding-sign menu row: index number, label, optional meta text and an arrow.
-## On hover a signal-blue fill sweeps in from the left and the text switches to the ink that reads on it.
+## Menu row in the quiet style (2026-12-11): a serif word, dim until chosen; the chosen one goes bone white with a short
+## hairline at either side. No fill, no index numbers (index_text is kept for callers but not drawn), no arrow.
 
 var label_text := ""
 var index_text := ""
 var meta_text := ""
 var accent := UiKit.SIGNAL
-var font_size := 24
+var font_size := 30
+var centered := true      # the word in the middle of the row (false: from the left, the hairline after it)
+const DIM := Color("8e8a83")
 var group: Array = []      # rows of one menu (see link): one stays highlighted, arrow keys / d-pad move it
 var lit := false
 var _fill := 0.0
@@ -100,33 +102,31 @@ func _set_fill(v: float) -> void:
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	draw_line(Vector2(0, h - 0.5), Vector2(w, h - 0.5), Color(1, 1, 1, 0.1), 1.0)
-	if _fill > 0.001:
-		draw_rect(Rect2(0, 0, w * _fill, h), accent)
-	var dim := disabled
-	var ink := UiKit.ink_on(accent)
-	var fg := Color("e8eaed").lerp(ink, _fill)
-	var fg_idx := Color("7c8590").lerp(ink, _fill)
-	if dim:
-		fg = Color("4a525d")
-		fg_idx = fg
-	var mono := UiKit.font("display", 700)
-	var sans := UiKit.font("sans", 700 if _fill > 0.5 else 500)
+	var f := UiKit.font("serif", 400)
+	var fs := font_size
+	# dim until chosen; the chosen row goes bone white (종료 and the like warm toward red), with a short hairline at
+	# either side of its word
+	var lit_col := Color("f2efe8")
+	if accent == UiKit.ALERT:
+		lit_col = Color("e6b3aa")
+	var col := DIM.lerp(lit_col, _fill)
+	if disabled:
+		col = Color("4a4743")
+	var tw := f.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var asc := f.get_ascent(fs) - f.get_descent(fs)
 	var base := h * 0.5
-	var x := 22.0
-	if index_text != "":
-		var ia := mono.get_ascent(16) - mono.get_descent(16)
-		draw_string(mono, Vector2(x, base + ia * 0.5), index_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, fg_idx)
-		x += 52.0
-	var la := sans.get_ascent(font_size) - sans.get_descent(font_size)
-	draw_string(sans, Vector2(x + _fill * 6.0, base + la * 0.5), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fg)
+	var x := (w - tw) * 0.5 if centered else 2.0
+	draw_string(f, Vector2(x, base + asc * 0.5), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	if _fill > 0.01:
+		var lw := 34.0 * _fill
+		var gap := 22.0
+		var lc := Color(lit_col, 0.7 * _fill)
+		var y := base + 1.0
+		if centered:
+			draw_line(Vector2(x - gap - lw, y), Vector2(x - gap, y), lc, 1.0)
+		draw_line(Vector2(x + tw + gap, y), Vector2(x + tw + gap + lw, y), lc, 1.0)
 	if meta_text != "":
-		var ma := mono.get_ascent(15) - mono.get_descent(15)
-		var mw := mono.get_string_size(meta_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var mx := w - 22.0 - mw - (46.0 * _fill)
-		draw_string(mono, Vector2(mx, base + ma * 0.5), meta_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7c8590").lerp(ink, _fill))
-	if _fill > 0.05:
-		var ax := w - 50.0 - (1.0 - _fill) * 18.0
-		var ac := Color(ink, _fill)
-		draw_line(Vector2(ax, base), Vector2(ax + 28, base), ac, 3.5)
-		draw_polyline(PackedVector2Array([Vector2(ax + 19, base - 8), Vector2(ax + 29, base), Vector2(ax + 19, base + 8)]), ac, 3.5)
+		var mf := UiKit.font("sans", 400)
+		var ma := mf.get_ascent(16) - mf.get_descent(16)
+		var mw := mf.get_string_size(meta_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		draw_string(mf, Vector2(w - 28.0 - mw, base + ma * 0.5), meta_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(col, 0.8))

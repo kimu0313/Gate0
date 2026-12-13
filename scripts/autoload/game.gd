@@ -11,11 +11,10 @@ const SETTINGS_PATH := "user://settings.cfg"
 const SCENE_MENU := "res://scenes/menu.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 
-## Parts of the story in play order. Only the main story ("ch1" on) is saved; the prologue always plays from its start.
-## The parts of the story a save or `--chapter` can name: "shift1" is the game (Shift1); the prologue and the old
-## chapter 1 are out of the game (user: "현재 게임루프 다 빼줘") and only start from the debug flags. Shift1 is the
-## prologue now and ends in the lift (finish_shift1); "wake" (Wake) picks up from there.
-const CHAPTERS := ["shift1", "prologue", "ch1", "wake"]
+## The parts of the story a save or `--chapter` can name: "shift1" is the game (Shift1), the prologue, which ends
+## in the lift (finish_shift1); "wake" (Wake) picks up from there. (The old prologue and chapter 1 were removed with
+## the spaces they were played in, 2026-12-01.)
+const CHAPTERS := ["shift1", "wake", "baggage"]
 const START_CLOCK := 2 * 60 + 17   # SCENE 01: AM 02:17
 
 # --- settings -----------------------------------------------------------------
@@ -50,6 +49,7 @@ const BINDINGS := {
 	"move_left": [[KEY_A, KEY_LEFT], []],
 	"move_right": [[KEY_D, KEY_RIGHT], []],
 	"sprint": [[KEY_SHIFT], []],
+	"crouch": [[KEY_CTRL], []],            # held (user: "crtl로 웅크리는 기능")
 	"interact": [[KEY_E], [MOUSE_BUTTON_LEFT]],
 	"flashlight": [[KEY_F], []],
 	"tablet": [[KEY_TAB], []],
@@ -60,7 +60,7 @@ const BINDINGS := {
 	"ui_page_prev": [[KEY_A, KEY_LEFT, KEY_PAGEUP], []],
 }
 const REBINDABLE := [["move_forward", "앞으로 이동"], ["move_back", "뒤로 이동"], ["move_left", "왼쪽 이동"],
-	["move_right", "오른쪽 이동"], ["sprint", "달리기"], ["interact", "상호작용"], ["flashlight", "손전등"],
+	["move_right", "오른쪽 이동"], ["sprint", "달리기"], ["crouch", "웅크리기"], ["interact", "상호작용"], ["flashlight", "손전등"],
 	["tablet", "태블릿"]]
 
 # --- session state ---------------------------------------------------------------
@@ -69,6 +69,7 @@ var checkpoint := ""          # where the chapter picks up again after you are c
 var inventory: Array = []     # item ids you carry ("key_gate" …), Events.inventory_changed
 var flags := {}               # story flags
 var photos: Array[Image] = [] # what the camera has taken (Hud.camera_shot; this session only, 640 px copies)
+var materials: Array = []      # what you have collected for the guidelines' file besides photos: {title, body} (add_material; GuideView's 추가 자료 pages; this session only)
 var clock_minutes := START_CLOCK
 var player_name := "점검원"   # facility props print it (B-03 bag tags, the X-ray tag)
 var phase := "night"          # look-dev tools name their captures by it
@@ -90,12 +91,10 @@ func _ready() -> void:
 	_debug_args()
 
 
-## Debug / test hooks: `-- --prologue` or `-- --chapter ch1` starts that part when the game scene is run directly,
+## Debug / test hooks: `-- --chapter wake` starts that part when the game scene is run directly,
 ## `--checkpoint <name>` jumps inside it.
 func _debug_args() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.has("--prologue"):
-		chapter = "prologue"
 	var i := args.find("--chapter")
 	if i >= 0 and i + 1 < args.size() and CHAPTERS.has(args[i + 1]):
 		chapter = args[i + 1]
@@ -118,6 +117,7 @@ func reset_session() -> void:
 	inventory = []
 	flags = {}
 	photos.clear()
+	materials.clear()
 	clock_minutes = START_CLOCK
 	_snapshot = {}
 
@@ -259,6 +259,15 @@ func has_item(id: String) -> bool:
 	return inventory.has(id)
 
 
+## A document or note collected for the guidelines' file (its 추가 자료 pages): `title` and `body` are the Korean
+## source text (GuideView translates them). The same title twice is kept once.
+func add_material(title: String, body: String) -> void:
+	for m: Dictionary in materials:
+		if m.title == title:
+			return
+	materials.append({"title": title, "body": body})
+
+
 func add_item(id: String) -> void:
 	if not inventory.has(id):
 		inventory.append(id)
@@ -298,12 +307,6 @@ func _drop_save() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 
-func start_prologue() -> void:
-	reset_session()
-	chapter = "prologue"
-	change_scene(SCENE_GAME)
-
-
 func start_chapter(id: String) -> void:
 	reset_session()
 	chapter = id
@@ -312,26 +315,15 @@ func start_chapter(id: String) -> void:
 
 
 ## The prologue (Shift1) ends with you passing out in the stopped lift: the next part ("wake") is saved with what
-## you carry and have done, and the title follows as it does after a prologue (SCENE 05, then only the title and
-## "계속하려면 아무 키나 누르세요"), which continues into it (user: "프롤로그가 끝나면 원래대로 메인화면과 밑에 계속
-## 하려면 아무 키를 누르시오 그 화면 나오고 계속하기 누르면 플레이어가 엘리베이터에서 눈을 뜨고 일어나는거지").
+## you carry and have done and plays straight on from the black — no title, no announcement in between (user,
+## 2026-12-01: "엘베에 갇히고 고장나고 이후에 방송나오면서 다시 튜토리얼 시작하는 부분 지워. 그냥 쭉 플레이로"; the
+## after-prologue title of SCENE 05 that came here is unused now).
 func finish_shift1() -> void:
 	chapter = "wake"
 	checkpoint = ""
 	_snapshot = {}
 	save_game()
-	title_intro = "after_prologue"
-	change_scene(SCENE_MENU)
-
-
-## SCENE 04 ends in a blackout: the main story's start is saved and the title screen
-## follows (SCENE 05), where 계속하기 now picks it up.
-func finish_prologue() -> void:
-	reset_session()
-	chapter = "ch1"
-	save_game()
-	title_intro = "after_prologue"   # SCENE 05 in full, then only the title and 계속하기
-	change_scene(SCENE_MENU)
+	change_scene(SCENE_GAME)
 
 
 ## The ending has played: the save goes and the title comes back with nothing to continue.
@@ -379,8 +371,6 @@ func has_save() -> bool:
 
 
 func save_game() -> void:
-	if chapter == "prologue":
-		return   # the prologue is not saved
 	var data := {
 		"version": 2,
 		"chapter": chapter,

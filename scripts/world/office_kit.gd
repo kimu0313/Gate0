@@ -14,6 +14,29 @@ static func steel() -> Material:
 	return Mats.weathered_steel(Color(0.5, 0.52, 0.52))      # worn grey painted steel (the user's locker photo)
 
 
+## The user's own prop models (2026-12-13, Tripo FBX made into meshes by tools/make_prop_model.gd: "책상에 있는 전등 …
+## 이 에셋으로", "책상위에 있는 전화기들 이 메쉬로", "머그컵 메쉬 이걸로", "책상위에 서류나 자료 메쉬 이걸로"): `nm` =
+## desk_lamp, desk_phone, mug, doc_tray, binders (assets/models/props/<nm>_mesh.res + its maps), each standing on its
+## foot, facing +Z, centred on its footprint. Null when the model is missing or `-- --no-tripo` (callers keep their
+## code-built prop then).
+const PROPS := "res://assets/models/props/"
+
+
+static func prop_model(parent: Node3D, nm: String, pos: Vector3, rot_y := 0.0, s := 1.0) -> MeshInstance3D:
+	var path := PROPS + nm + "_mesh.res"
+	if not ResourceLoader.exists(path) or OS.get_cmdline_user_args().has("--no-tripo"):
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = nm.to_pascal_case()
+	mi.mesh = load(path)
+	mi.material_override = ManagerModel.material_for(PROPS + nm + "_%s.jpg")
+	parent.add_child(mi)
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.scale = Vector3.ONE * s
+	return mi
+
+
 static func _holder(parent: Node3D, pos: Vector3, rot_y: float) -> Node3D:
 	var h := Node3D.new()
 	parent.add_child(h)
@@ -368,10 +391,10 @@ static func crt(parent: Node3D, pos: Vector3, rot_y: float) -> MeshInstance3D:
 		for k in 7:
 			Geo.box(h, Vector3(sx * 0.1905, 0.17 + k * 0.022, -0.1), Vector3(0.002, 0.008, 0.11), dark, false)
 	Geo.box(h, Vector3(0, 0.25, 0.04), Vector3(0.4, 0.34, 0.04), case_m, false)          # the bezel
-	Geo.box(h, Vector3(0, 0.26, 0.058), Vector3(0.33, 0.255, 0.006), dark, false)         # the screen's recess
+	Geo.box(h, Vector3(0, 0.26, 0.0615), Vector3(0.33, 0.255, 0.006), dark, false)        # the screen's surround (3 mm proud of the bezel)
 	Geo.cyl(h, Vector3(0.155, 0.1, 0.061), 0.009, 0.006, case_m, false, 10).rotation.x = PI / 2
 	led(h, Vector3(0.13, 0.1, 0.061), Color(0.3, 1.0, 0.45))
-	return Geo.box(h, Vector3(0, 0.26, 0.062), Vector3(0.31, 0.24, 0.004), Mats.get_mat("screen_off"), false)
+	return Geo.box(h, Vector3(0, 0.26, 0.0665), Vector3(0.31, 0.24, 0.004), Mats.get_mat("screen_off"), false)
 
 
 ## An old industrial twin-tube fluorescent fitting (user, with photos of one: "조명 이런 형태로 바꿔줘", "질감도
@@ -474,24 +497,42 @@ static func batten(parent: Node3D, pos: Vector3, along_x: bool, tube_mat: Materi
 ## and a little glow round itself.
 static func desk_lamp(parent: Node3D, pos: Vector3, rot_y: float, lit := true) -> void:
 	var h := _holder(parent, pos, rot_y)
-	var m := Mats.std(Color(0.18, 0.19, 0.2), 0.45, 0.4)
-	Geo.cyl(h, Vector3(0, 0.01, 0), 0.08, 0.02, m)
-	var arm := Geo.cyl(h, Vector3(0, 0.2, -0.04), 0.012, 0.42, m)
-	arm.rotation.x = -0.25
-	var arm2 := Geo.cyl(h, Vector3(0, 0.42, 0.06), 0.012, 0.3, m)
-	arm2.rotation.x = 1.0
-	var shade := Geo.cyl(h, Vector3(0, 0.42, 0.2), 0.07, 0.14, m)
-	shade.rotation.x = 0.9
+	var mouth := lamp_model(h)
+	if mouth == Vector3.ZERO:
+		mouth = Vector3(0, 0.38, 0.25)
+		var m := Mats.std(Color(0.18, 0.19, 0.2), 0.45, 0.4)
+		Geo.cyl(h, Vector3(0, 0.01, 0), 0.08, 0.02, m)
+		var arm := Geo.cyl(h, Vector3(0, 0.2, -0.04), 0.012, 0.42, m)
+		arm.rotation.x = -0.25
+		var arm2 := Geo.cyl(h, Vector3(0, 0.42, 0.06), 0.012, 0.3, m)
+		arm2.rotation.x = 1.0
+		var shade := Geo.cyl(h, Vector3(0, 0.42, 0.2), 0.07, 0.14, m)
+		shade.rotation.x = 0.9
+		if lit:
+			Geo.cyl(h, mouth, 0.05, 0.01, Mats.emissive(Color(1.0, 0.86, 0.6), 2.0)).rotation.x = 0.9
+	elif lit:
+		Geo.sphere(h, mouth + Vector3(0, 0.012, -0.012), 0.022, Mats.emissive(Color(1.0, 0.86, 0.6), 2.4))   # the bulb up in the shade
 	if lit:
-		Geo.cyl(h, Vector3(0, 0.38, 0.25), 0.05, 0.01, Mats.emissive(Color(1.0, 0.86, 0.6), 2.0)).rotation.x = 0.9
-		var pool := Geo.spot(h, Vector3(0, 0.36, 0.27), Vector3(0, 0.36, 0.27), Color(1.0, 0.8, 0.55), 2.2, 1.5, 52.0)
+		var pool := Geo.spot(h, mouth - Vector3(0, 0.02, -0.02), mouth, Color(1.0, 0.8, 0.55), 2.2, 1.5, 52.0)
 		pool.rotation.x = -PI / 2 - 0.4              # down and out toward +Z, where the shade faces
 		pool.spot_attenuation = 0.9
 		pool.spot_angle_attenuation = 1.4
 		pool.light_specular = 0.4
 		pool.light_volumetric_fog_energy = 0.15
-		var l := Geo.omni(h, Vector3(0, 0.3, 0.28), Color(1.0, 0.82, 0.58), 0.25, 1.6)
+		var l := Geo.omni(h, mouth + Vector3(0, -0.07, 0.03), Color(1.0, 0.82, 0.58), 0.25, 1.6)
 		l.light_volumetric_fog_energy = 0.2
+
+
+## The user's desk lamp model (an anglepoise in worn black steel) standing at `h`'s origin, its shade out over +Z.
+## Returns where its shade's mouth is (h's space) — ZERO when there is no model.
+const LAMP_BASE_Z := 0.032          # (the model's foot sits this far back of its footprint's middle)
+const LAMP_MOUTH := Vector3(0, 0.255, 0.19)
+
+
+static func lamp_model(h: Node3D) -> Vector3:
+	if prop_model(h, "desk_lamp", Vector3(0, 0, LAMP_BASE_Z), -PI / 2) == null:
+		return Vector3.ZERO
+	return LAMP_MOUTH
 
 
 static func carton(parent: Node3D, pos: Vector3, size: Vector3, rot_y := 0.0) -> void:
@@ -519,8 +560,8 @@ static func door(parent: Node3D, pos: Vector3, rot_y: float, plate_text := "", w
 		casing = Mats.std(Color(0.42, 0.42, 0.4), 0.5, 0.3)
 		paint = Mats.std(Color(0.66, 0.64, 0.58), 0.6, 0.1)
 	for sz in [-1.0, 1.0]:
-		Geo.box(root, Vector3(0, 1.065, sz * 0.505), Vector3(wall + 0.04, 2.13, 0.06), casing, false)
-	Geo.box(root, Vector3(0, 2.16, 0), Vector3(wall + 0.04, 0.06, 1.07), casing, false)
+		Geo.box(root, Vector3(0, 1.063, sz * 0.501), Vector3(wall + 0.04, 2.126, 0.06), casing, false)   # (4 mm into the opening: flush with the cut in the wall, the two fought)
+	Geo.box(root, Vector3(0, 2.156, 0), Vector3(wall + 0.04, 0.06, 1.07), casing, false)
 	var leaf := Node3D.new()
 	root.add_child(leaf)
 	leaf.position = Vector3(0, 0, -0.475)
@@ -812,7 +853,10 @@ static func console(parent: Node3D, pos: Vector3, rot_y: float, length: float, c
 			3:
 				Geo.cyl(h, top + Vector3(0, 0.01, 0), 0.11, 0.02, Mats.std(Color(0.3, 0.3, 0.32), 0.4, 0.6))
 		x += rng.randf_range(0.28, 0.46)
-	Geo.blocker(h, Vector3(0, 0.67, depth * 0.5), Vector3(length, 1.34, depth))
+	# (up to the worktop over its whole depth, the screen bay above it only as deep as the bay: something lying on the
+	# worktop in front of the bay can be reached with [E] — a blocker over it stops the ray)
+	Geo.blocker(h, Vector3(0, 0.39, depth * 0.5), Vector3(length, 0.78, depth))
+	Geo.blocker(h, Vector3(0, 0.78 + (bay_h + 0.04) * 0.5, bay_d * 0.5), Vector3(length, bay_h + 0.04, bay_d))
 
 
 ## A control panel's face (facing +Z) centred on `c`: VU meters, two rows of knobs, toggle switches with their lamps,
@@ -1082,46 +1126,55 @@ static func fan(parent: Node3D, pos: Vector3, rot_y: float, wall := true) -> voi
 		Geo.cyl(h, Vector3(0, 0.15, -0.02), 0.012, 0.28, Mats.get_mat("metal"))
 
 
-## A bank of `n` steel lockers (0.4 x 1.8 x 0.5 m each) facing +Z, centred on `pos`: louvres top and bottom, a pull,
-## a name card (`names`) and a number; locker `ajar` stands a little open on a jacket; cartons on top. Locker `hollow`
-## is a real compartment (back, sides, top, floor, a hat shelf, a hanging rail) whose door can be swung open: returns
-## {holder, door (its hinge node; open = rotation.y about -1.9), hang (a node under the rail, for what hangs there),
-## front (the compartment's front centre at y 0, holder space)}; otherwise {}.
+## A bank of `n` tall steel lockers facing +Z (`pos` its foot, the bank's middle), after the user's locker photo
+## (2026-12-12: "사물함 에셋 이걸로 넣어줘. 똑같이. 텍스처도 똑같이"): units of up to three on square legs at their ends,
+## a top cap, a dark shadow line round every door, doors with a folded edge, four pressed louvres near the top, a
+## riveted number plate over them, a recessed lift handle (cup, lift tab, padlock loop) at hand height, three hinge
+## knuckles on the left; worn grey paint scratched through, grime and rust running down (locker_paint). A name card
+## under the louvres for each of `names` ("" none; `red`: that one's card red). `ajar`: that door stands open a little.
+## `hollow`: that locker is a real compartment (a shelf near the top, double hooks under it, only its back and sides
+## solid) and the returned dictionary has {holder, door (its hinge node), door_w, hang (where clothes hang), front}.
 static func lockers(parent: Node3D, pos: Vector3, rot_y: float, n: int, names: Array, ajar := -1, first := 1, hollow := -1, red := -1) -> Dictionary:
 	var h := _holder(parent, pos, rot_y)
 	var w := 0.4
 	var ht := 1.8
 	var d := 0.5
-	var body: Material = Mats.weathered_steel(Color(0.47, 0.5, 0.5))
-	var dark := Mats.std(Color(0.04, 0.04, 0.045), 0.9)
+	var leg := 0.12
+	var paint := locker_paint()
+	var inner := locker_paint(true)
+	var dark := Mats.std(Color(0.035, 0.035, 0.038), 0.9)
+	var metal := Mats.weathered_steel(Color(0.6, 0.61, 0.6))
 	var total := w * n
 	var out := {}
 	var zb := -0.02 - (d - 0.04) * 0.5                     # the body's back face
 	var zf := d * 0.5 - 0.04                               # its front face (the doors close over it)
+	var by := leg + (ht - 0.018 - leg) * 0.5               # the body's middle (from the legs to under the cap)
+	var bh := ht - 0.018 - leg
+	var x0 := -total * 0.5
 	if hollow < 0:
-		Geo.box(h, Vector3(0, ht * 0.5, -0.02), Vector3(total, ht, d - 0.04), body, false)
-		Geo.blocker(h, Vector3(0, ht * 0.5, 0), Vector3(total, ht, d))
+		Geo.box(h, Vector3(0, by, -0.02), Vector3(total, bh, d - 0.04), paint, false)
 	else:
-		var x0 := -total * 0.5
 		var c0 := x0 + w * hollow
 		var c1 := c0 + w
 		for seg: Vector2 in [Vector2(x0, c0), Vector2(c1, -x0)]:
 			if seg.y - seg.x > 0.01:
-				Geo.box(h, Vector3((seg.x + seg.y) * 0.5, ht * 0.5, -0.02), Vector3(seg.y - seg.x, ht, d - 0.04), body, false)
+				Geo.box(h, Vector3((seg.x + seg.y) * 0.5, by, -0.02), Vector3(seg.y - seg.x, bh, d - 0.04), paint, false)
 				Geo.blocker(h, Vector3((seg.x + seg.y) * 0.5, ht * 0.5, 0), Vector3(seg.y - seg.x, ht, d))
-		var inner := Mats.std(Color(0.56, 0.58, 0.56), 0.6)        # pale: what hangs in it shows up
 		var cx := (c0 + c1) * 0.5
 		var mid := (zb + zf) * 0.5
 		var depth := zf - zb
-		Geo.box(h, Vector3(cx, ht * 0.5, zb + 0.01), Vector3(w, ht, 0.02), inner, false)                # back
+		Geo.box(h, Vector3(cx, by, zb + 0.01), Vector3(w, bh, 0.02), inner, false)                       # back
 		for sx: float in [c0 + 0.008, c1 - 0.008]:
-			Geo.box(h, Vector3(sx, ht * 0.5, mid), Vector3(0.016, ht, depth), body, false)              # sides
+			Geo.box(h, Vector3(sx, by, mid), Vector3(0.016, bh, depth), paint, false)                    # sides
 			Geo.blocker(h, Vector3(sx, ht * 0.5, mid), Vector3(0.016, ht, depth))
-		Geo.box(h, Vector3(cx, ht - 0.01, mid), Vector3(w, 0.02, depth), inner, false)                   # top
-		Geo.box(h, Vector3(cx, 0.09, mid), Vector3(w, 0.02, depth), inner, false)                       # floor
-		Geo.box(h, Vector3(cx, 1.52, mid), Vector3(w - 0.03, 0.014, depth - 0.02), inner, false)        # hat shelf
-		var rail := Geo.cyl(h, Vector3(cx, 1.44, mid), 0.008, w - 0.03, Mats.get_mat("metal"))
-		rail.rotation.z = PI / 2
+		Geo.box(h, Vector3(cx, ht - 0.028, mid), Vector3(w, 0.02, depth), inner, false)                  # top
+		Geo.box(h, Vector3(cx, leg + 0.01, mid), Vector3(w, 0.02, depth), inner, false)                  # floor
+		# the shelf near the top, its front edge turned down; double hooks under it on the back and one on each side
+		Geo.box(h, Vector3(cx, 1.52, mid), Vector3(w - 0.03, 0.014, depth - 0.02), inner, false)
+		Geo.box(h, Vector3(cx, 1.505, zf - 0.02), Vector3(w - 0.03, 0.03, 0.012), inner, false)
+		for hk: Array in [[Vector3(cx - 0.11, 1.43, zb + 0.03), 0.0], [Vector3(cx + 0.11, 1.43, zb + 0.03), 0.0],
+				[Vector3(cx, 1.44, zb + 0.03), 0.0], [Vector3(c0 + 0.03, 1.42, mid - 0.05), PI / 2], [Vector3(c1 - 0.03, 1.42, mid - 0.05), -PI / 2]]:
+			_locker_hook(h, hk[0], hk[1], metal)
 		# only its back is solid: the clothes in it stay within reach, and nobody fits in a locker
 		Geo.blocker(h, Vector3(cx, ht * 0.5, zb + 0.06), Vector3(w, ht, 0.12))
 		var hang := Node3D.new()
@@ -1129,34 +1182,115 @@ static func lockers(parent: Node3D, pos: Vector3, rot_y: float, n: int, names: A
 		h.add_child(hang)
 		hang.position = Vector3(cx, 1.44, mid + 0.02)
 		out = {"holder": h, "hang": hang, "front": Vector3(cx, 0, zf)}
-	Geo.box(h, Vector3(0, 0.04, d * 0.5 - 0.03), Vector3(total, 0.08, 0.02), Mats.get_mat("metal_dark"), false)
+	if hollow < 0:
+		Geo.blocker(h, Vector3(0, ht * 0.5, 0), Vector3(total, ht, d))
+	# the top cap; the legs at each unit's ends (units of three), a dark kick plate set back between them
+	Geo.box(h, Vector3(0, ht - 0.009, -0.02), Vector3(total + 0.012, 0.018, d - 0.03), paint, false)
+	Geo.box(h, Vector3(0, ht - 0.03, zf + 0.004), Vector3(total, 0.024, 0.008), paint, false)
+	Geo.box(h, Vector3(0, leg * 0.5 + 0.01, zf - 0.035), Vector3(total - 0.02, leg - 0.02, 0.01), dark, false)
+	var cuts: Array[float] = [x0]
+	var k := 3
+	while k < n:
+		cuts.append(x0 + w * k)
+		k += 3
+	cuts.append(-x0)
+	for lx: float in cuts:
+		var ex := clampf(lx, x0 + 0.022, -x0 - 0.022)
+		for lz: float in [zf - 0.03, zb + 0.03]:
+			Geo.box(h, Vector3(ex, leg * 0.5, lz), Vector3(0.04, leg, 0.04), paint, false)
+			Geo.box(h, Vector3(ex, 0.004, lz), Vector3(0.05, 0.008, 0.05), dark, false)
+	# the doors
+	var dw := w - 0.03
+	var dh := ht - leg - 0.08
+	var dy := leg + 0.035 + dh * 0.5
 	for i in n:
-		var cx := -total * 0.5 + w * (i + 0.5)
+		var cx := x0 + w * (i + 0.5)
+		# the shadow line round the door (the gap onto the frame behind it)
+		Geo.box(h, Vector3(cx, dy, zf + 0.003), Vector3(dw + 0.014, dh + 0.014, 0.004), dark, false)
 		var door := Node3D.new()
+		door.name = "LockerDoor%d" % (first + i)
 		h.add_child(door)
 		door.position = Vector3(cx - w * 0.5 + 0.015, 0, d * 0.5 - 0.02)
 		if i == ajar:
 			door.rotation.y = -0.75
-			Geo.box(h, Vector3(cx, ht * 0.5 + 0.04, d * 0.5 - 0.035), Vector3(w - 0.04, ht - 0.13, 0.008), dark, false)
-			Geo.box(h, Vector3(cx, 1.22, d * 0.5 - 0.11), Vector3(0.3, 0.62, 0.1), Mats.std(Color(0.18, 0.21, 0.2), 0.95), false)
-			Geo.box(h, Vector3(cx + 0.02, 1.55, d * 0.5 - 0.11), Vector3(0.24, 0.03, 0.012), Mats.get_mat("metal"), false)
-		var dw := w - 0.03
-		Geo.box(door, Vector3(dw * 0.5, ht * 0.5 + 0.04, 0.01), Vector3(dw, ht - 0.12, 0.02), body, false)
-		for k in 4:
-			Geo.box(door, Vector3(dw * 0.5, 1.6 + k * 0.035, 0.021), Vector3(dw * 0.55, 0.012, 0.004), dark, false)
-			Geo.box(door, Vector3(dw * 0.5, 0.22 + k * 0.035, 0.021), Vector3(dw * 0.55, 0.012, 0.004), dark, false)
-		Geo.box(door, Vector3(dw - 0.05, 1.02, 0.03), Vector3(0.02, 0.14, 0.022), Mats.get_mat("metal"), false)
+			Geo.box(h, Vector3(cx, dy, zf - 0.01), Vector3(w - 0.03, dh, 0.008), dark, false)
+			Geo.box(h, Vector3(cx, 1.5, zf - 0.08), Vector3(w - 0.04, 0.014, 0.3), inner, false)
+			Geo.box(h, Vector3(cx, 1.12, zf - 0.11), Vector3(0.3, 0.62, 0.1), Mats.std(Color(0.18, 0.21, 0.2), 0.95), false)
+			_locker_hook(h, Vector3(cx, 1.44, zf - 0.2), 0.0, metal)
+		var parts := Node3D.new()
+		parts.name = "Face"
+		door.add_child(parts)
+		# the panel and its folded edge (a step 8 mm in from each edge)
+		Geo.box(parts, Vector3(dw * 0.5, dy, 0.008), Vector3(dw, dh, 0.016), paint, false)
+		Geo.box(parts, Vector3(dw * 0.5, dy, 0.018), Vector3(dw - 0.016, dh - 0.016, 0.004), paint, false)
+		# the louvres: a dark slot each, its pressed hood over it leaning out
+		for l in 4:
+			var ly := ht - 0.3 - l * 0.048
+			Geo.box(parts, Vector3(dw * 0.5, ly - 0.002, 0.0205), Vector3(dw * 0.5, 0.017, 0.002), dark, false)
+			var hood := Geo.box(parts, Vector3(dw * 0.5, ly + 0.009, 0.027), Vector3(dw * 0.56, 0.03, 0.007), paint, false)
+			hood.rotation.x = 0.95
+			for sd: float in [-1.0, 1.0]:
+				var cap := Geo.cyl(parts, Vector3(dw * 0.5 + sd * dw * 0.28, ly + 0.004, 0.024), 0.012, 0.012, paint)
+				cap.rotation.x = PI / 2
+		# the number plate over them, riveted
+		var num := Geo.box(parts, Vector3(dw * 0.5, ht - 0.13, 0.0215), Vector3(0.075, 0.03, 0.003), metal, false)
+		for sd: float in [-1.0, 1.0]:
+			var rv := Geo.cyl(parts, Vector3(dw * 0.5 + sd * 0.031, ht - 0.13, 0.0235), 0.0035, 0.003, metal)
+			rv.rotation.x = PI / 2
+		Geo.fit(Geo.label(num, "%02d" % (first + i), Vector3(0, 0, 0.002), 0.0, 32, Color(0.1, 0.1, 0.1), 0.0011, true), 0.05, 0.022)
+		# the name card in a little holder under the louvres
 		var card_m: Material = Mats.std(Color(0.72, 0.08, 0.07), 0.55) if i == red else Mats.get_mat("paper")   # (`red`: a red name card)
-		var card := Geo.box(door, Vector3(dw * 0.5, 1.42, 0.022), Vector3(0.14, 0.045, 0.003), card_m, false)
+		Geo.box(parts, Vector3(dw * 0.5, ht - 0.57, 0.0205), Vector3(0.16, 0.055, 0.003), metal, false)
+		var card := Geo.box(parts, Vector3(dw * 0.5, ht - 0.57, 0.0225), Vector3(0.14, 0.045, 0.003), card_m, false)
 		if i < names.size() and names[i] != "":
 			var ink := Color(0.97, 0.95, 0.9) if i == red else Color(0.1, 0.12, 0.3)
 			Geo.fit(Geo.label(card, names[i], Vector3(0, 0, 0.002), 0.0, 40, ink, 0.0012, false, "hand"), 0.12, 0.035)
-		var num := Geo.box(door, Vector3(dw * 0.5, 1.745, 0.022), Vector3(0.07, 0.03, 0.003), Mats.std(Color(0.85, 0.84, 0.78), 0.6), false)
-		Geo.fit(Geo.label(num, "%02d" % (first + i), Vector3(0, 0, 0.002), 0.0, 32, Color(0.1, 0.1, 0.1), 0.0011, true), 0.06, 0.024)
+		# the recessed lift handle: its cup rim, the dark recess, the lift tab, the padlock loop under it
+		var hy := 1.0
+		var hx := dw * 0.5
+		Geo.box(parts, Vector3(hx, hy, 0.022), Vector3(0.1, 0.15, 0.006), metal, false)
+		Geo.box(parts, Vector3(hx, hy, 0.0255), Vector3(0.074, 0.12, 0.002), Mats.std(Color(0.16, 0.16, 0.16), 0.7, 0.4), false)
+		Geo.box(parts, Vector3(hx, hy + 0.03, 0.028), Vector3(0.05, 0.022, 0.01), metal, false)
+		Geo.box(parts, Vector3(hx, hy - 0.035, 0.027), Vector3(0.018, 0.026, 0.008), metal, false)
+		Geo.box(parts, Vector3(hx, hy - 0.035, 0.0315), Vector3(0.008, 0.012, 0.002), dark, false)
+		# the hinge knuckles on its left edge
+		for ky: float in [leg + 0.22, dy, ht - 0.26]:
+			Geo.cyl(parts, Vector3(-0.004, ky, 0.012), 0.0075, 0.075, metal)
+		seed_weathered(parts, Vector3(pos.x * 3.1 + i * 7.3, pos.z * 1.7 + first * 2.9, rot_y * 5.0 + i * 1.3))
 		if i == hollow:
 			out["door"] = door
 			out["door_w"] = dw
 	return out
+
+
+## A double coat hook on a small plate (facing +Z turned by `yaw`), at `at`.
+static func _locker_hook(parent: Node3D, at: Vector3, yaw: float, mat: Material) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	Geo.box(parent, at, Vector3(0.025, 0.04, 0.006), mat, false).basis = bs
+	for sd: float in [-1.0, 1.0]:
+		var stem := Geo.cyl(parent, at + bs * Vector3(sd * 0.012, -0.012, 0.03), 0.003, 0.06, mat)
+		stem.basis = bs * Basis(Vector3.RIGHT, PI / 2 - 0.35) * Basis(Vector3.FORWARD, sd * 0.5)
+		var tip := Geo.cyl(parent, at + bs * Vector3(sd * 0.026, -0.006, 0.058), 0.003, 0.03, mat)
+		tip.basis = bs * Basis(Vector3.FORWARD, sd * 0.4)
+	var top := Geo.cyl(parent, at + bs * Vector3(0, 0.016, 0.025), 0.003, 0.05, mat)
+	top.basis = bs * Basis(Vector3.RIGHT, PI / 2 + 0.6)
+
+
+## The lockers' worn grey paint after the photo: a cool mid grey worn through to bright steel in scratches, broad grime,
+## rust breaking through in patches and running down (weathered.gdshader in each part's own space; seed each door
+## with seed_weathered so no two look alike). `inside`: the paler, cleaner inside of a compartment.
+static func locker_paint(inside := false) -> Material:
+	if inside:
+		return _cached("locker_paint_in", func(): return Mats.shader_mat("res://shaders/weathered.gdshader", {
+			"base_color": Color(0.5, 0.51, 0.5), "rust_color": Color(0.42, 0.33, 0.22), "grime_color": Color(0.3, 0.3, 0.28),
+			"metallic": 0.2, "roughness": 0.6, "rust": 0.22, "grime": 0.5, "scale": 5.0, "scratches": 0.6, "runs": 0.7,
+			"scratch_color": Color(0.66, 0.67, 0.66), "local_space": true, "wear": 0.4, "wear_color": Color(0.64, 0.65, 0.63),
+			"streaks": 0.5}))
+	return _cached("locker_paint", func(): return Mats.shader_mat("res://shaders/weathered.gdshader", {
+		"base_color": Color(0.47, 0.49, 0.5), "rust_color": Color(0.46, 0.31, 0.14), "grime_color": Color(0.27, 0.27, 0.25),
+		"metallic": 0.3, "roughness": 0.52, "rust": 0.3, "grime": 0.45, "scale": 6.0, "scratches": 1.0, "runs": 0.9,
+		"scratch_color": Color(0.72, 0.73, 0.72), "local_space": true, "wear": 0.4, "wear_color": Color(0.66, 0.67, 0.66),
+		"streaks": 0.75}))
 
 
 ## A tall two-door steel cabinet `size` facing +Z, for documents: doors with long pulls, a key lock, and a card on a
@@ -1225,19 +1359,61 @@ static func notice_board(parent: Node3D, pos: Vector3, rot_y: float, size: Vecto
 	cork.position = Vector3(0, 0, 0.0215)
 
 
-## A wall calendar facing +Z: a picture over the month's grid, hung on a nail.
-static func wall_calendar(parent: Node3D, pos: Vector3, rot_y: float, month := "11") -> void:
+## A wall calendar facing +Z: a picture over the month's grid, hung on a nail. With `days` > 0 the grid carries the
+## days (the 1st under column `first`, Sunday first, Sundays red); `marked` > 0 rings that day in blue marker — the
+## office's November has the 3rd ringed. `year` (if given) is printed big in a band under the picture, the month beside
+## it, and its Label3D returned so a story can change it (Geo.set_text): the office's reads 2026, and 1987 once the lift
+## has broken down (Wake, BaggageStory — the two Novembers fall on the same weekdays, so the grid holds for both; user:
+## "년도 표기가 컸으면 좋겠어"). `size` scales the whole calendar.
+static func wall_calendar(parent: Node3D, pos: Vector3, rot_y: float, month := "11", days := 0, first := 0, marked := 0,
+		year := "", size := 1.0) -> Label3D:
 	var h := _holder(parent, pos, rot_y)
+	h.scale = Vector3.ONE * size
 	var sheet := Geo.box(h, Vector3(0, 0, 0.003), Vector3(0.32, 0.48, 0.004), Mats.get_mat("paper"), false)
-	Geo.box(sheet, Vector3(0, 0.12, 0.0025), Vector3(0.29, 0.2, 0.001), Mats.std(Color(0.3, 0.42, 0.36), 0.8), false)
-	var head := Geo.box(sheet, Vector3(-0.1, -0.015, 0.0025), Vector3(0.08, 0.05, 0.001), Mats.get_mat("paper"), false)
-	Geo.fit(Geo.label(head, month, Vector3(0, 0, 0.001), 0.0, 48, Color(0.7, 0.1, 0.08), 0.0016, false, "print"), 0.07, 0.045)
+	var year_label: Label3D = null
+	if year == "":
+		Geo.box(sheet, Vector3(0, 0.12, 0.0035), Vector3(0.29, 0.2, 0.001), Mats.std(Color(0.3, 0.42, 0.36), 0.8), false)
+		var head := Geo.box(sheet, Vector3(-0.1, -0.015, 0.0035), Vector3(0.08, 0.05, 0.001), Mats.get_mat("paper"), false)
+		Geo.fit(Geo.label(head, month, Vector3(0, 0, 0.001), 0.0, 48, Color(0.7, 0.1, 0.08), 0.0016, false, "print"), 0.07, 0.045)
+	else:
+		# a shorter picture, then the year across the sheet in big print with the month in red before it
+		Geo.box(sheet, Vector3(0, 0.155, 0.0035), Vector3(0.29, 0.13, 0.001), Mats.std(Color(0.3, 0.42, 0.36), 0.8), false)
+		var head := Geo.box(sheet, Vector3(-0.105, 0.035, 0.0035), Vector3(0.07, 0.085, 0.001), Mats.get_mat("paper"), false)
+		Geo.fit(Geo.label(head, month, Vector3(0, 0, 0.001), 0.0, 96, Color(0.7, 0.1, 0.08), 0.0016, false, "print"), 0.055, 0.07)
+		var yh := Geo.box(sheet, Vector3(0.045, 0.035, 0.0035), Vector3(0.2, 0.085, 0.001), Mats.get_mat("paper"), false)
+		year_label = Geo.label(yh, year, Vector3(0, 0, 0.001), 0.0, 96, Color(0.1, 0.1, 0.12), 0.0016, false, "print")
+		Geo.fit(year_label, 0.18, 0.07)
 	var grid := Mats.std(Color(0.45, 0.45, 0.47), 0.9)
 	for r in 6:
 		Geo.box(sheet, Vector3(0, -0.06 - r * 0.028, 0.0025), Vector3(0.28, 0.0015, 0.001), grid, false)
 	for c in 8:
 		Geo.box(sheet, Vector3(-0.14 + c * 0.04, -0.13, 0.0025), Vector3(0.0015, 0.14, 0.001), grid, false)
+	for day in range(1, days + 1):
+		var cell := first + day - 1
+		var col := cell % 7
+		var row := mini(cell / 7, 4)
+		var at := Vector3(-0.12 + col * 0.04, -0.074 - row * 0.028, 0.0028)
+		var ink := Color(0.62, 0.1, 0.08) if col == 0 else Color(0.13, 0.13, 0.15)
+		Geo.label(sheet, str(day), at, 0.0, 40, ink, 0.0003, false, "print")
+		if day == marked:
+			# the ring: a quick loop of marker round the day
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.0105
+			tm.outer_radius = 0.0128
+			tm.rings = 20
+			tm.ring_segments = 4
+			ring.mesh = tm
+			ring.material_override = Mats.std(Color(0.06, 0.1, 0.42), 0.6)
+			var rh := Node3D.new()                       # (turned a little in the sheet's plane, as a hand draws it)
+			sheet.add_child(rh)
+			rh.position = at + Vector3(0.0005, 0.0005, 0.0)
+			rh.rotation.z = 0.3
+			rh.add_child(ring)
+			ring.rotation.x = PI / 2                     # (its axis out of the sheet)
+			ring.scale = Vector3(1.45, 0.08, 1.0)
 	Geo.cyl(h, Vector3(0, 0.26, 0.004), 0.004, 0.02, Mats.get_mat("metal")).rotation.x = PI / 2
+	return year_label
 
 
 ## A rolling AV cart facing +Z: three shelves on castors, a CRT television on top showing a camera, a VCR with its
@@ -1455,9 +1631,7 @@ static func _keys_multimesh() -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE
-	mm.mesh = bm
+	mm.mesh = Geo.box_mesh(Vector3.ONE, 0.2)                                       # (rounded keycaps)
 	var tall := [[22.0, 2, true], [22.0, 4, true]]                                # numpad + and enter, two rows high
 	mm.instance_count = keys.size() + tall.size()
 	var x0 := -23.0 * u * 0.5
@@ -1506,6 +1680,8 @@ static func mouse(parent: Node3D, pos: Vector3, rot_y: float) -> void:
 ## coiled cord.
 static func phone(parent: Node3D, pos: Vector3, rot_y: float, rotary := true) -> void:
 	var h := _holder(parent, pos, rot_y)
+	if prop_model(h, "desk_phone", Vector3.ZERO):              # the user's office phone (either kind asked for)
+		return
 	var m: Material = Mats.std(Color(0.035, 0.035, 0.04), 0.25, 0.1) if rotary else Mats.std(Color(0.74, 0.68, 0.54), 0.45)
 	Geo.box(h, Vector3(0, 0.04, -0.01), Vector3(0.21, 0.08, 0.21), m, false)
 	var slope := Geo.box(h, Vector3(0, 0.08, 0.05), Vector3(0.19, 0.02, 0.12), m, false)
@@ -1528,6 +1704,8 @@ static func phone(parent: Node3D, pos: Vector3, rot_y: float, rotary := true) ->
 ## A row of `n` ring binders standing from `pos` along +X (spines toward +Z, labelled), held by bookends.
 static func binders(parent: Node3D, pos: Vector3, rot_y: float, n: int, seed_n: int) -> void:
 	var h := _holder(parent, pos, rot_y)
+	if prop_model(h, "binders", Vector3(0.145, 0, 0)):        # the user's binder set in its holder (from pos along +X)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_n
 	var cols := [Mats.std(Color(0.12, 0.2, 0.42), 0.7), Mats.std(Color(0.08, 0.08, 0.09), 0.7), Mats.std(Color(0.45, 0.12, 0.1), 0.7),
@@ -1555,8 +1733,11 @@ static func folders(parent: Node3D, pos: Vector3, rot_y: float, n: int, rng: Ran
 
 
 ## A stack of `n` letter trays (facing +Z), papers in each.
+const DOC_TRAY_S := 1.25          # the tray model at A4's width (0.27 m)
 static func trays(parent: Node3D, pos: Vector3, rot_y: float, n := 2) -> void:
 	var h := _holder(parent, pos, rot_y)
+	if prop_model(h, "doc_tray", Vector3.ZERO, 0.0, DOC_TRAY_S):  # the user's three-tier document tray
+		return
 	var m := Mats.std(Color(0.12, 0.13, 0.14), 0.5, 0.4)
 	for i in n:
 		var y := i * 0.075
@@ -1609,11 +1790,194 @@ static func pen_cup(parent: Node3D, pos: Vector3, rng: RandomNumberGenerator) ->
 	Geo.box(parent, pos + Vector3(0.01, 0.13, 0), Vector3(0.025, 0.2, 0.003), Mats.std(Color(0.85, 0.85, 0.8), 0.4), false).rotation.z = 0.15
 
 
-static func mug(parent: Node3D, pos: Vector3, color := Color(0.85, 0.84, 0.8)) -> void:
-	var m := Mats.std(color, 0.4)
-	Geo.cyl(parent, pos + Vector3(0, 0.05, 0), 0.04, 0.1, m)
-	Geo.box(parent, pos + Vector3(0.045, 0.05, 0), Vector3(0.015, 0.06, 0.012), m, false)
-	Geo.cyl(parent, pos + Vector3(0, 0.092, 0), 0.034, 0.004, Mats.std(Color(0.12, 0.07, 0.03), 0.2))
+## A white glazed ceramic mug standing at `pos` (its foot), after the user's photo (2026-12-12: "머그컵 에셋
+## 이렇게"): a straight hollow body 95 mm tall turned on a lathe — a rolled rim, the inside down to a rounded floor,
+## the outside rounding under into a small unglazed foot ring with the base recessed inside it — and a D-shaped
+## loop handle of oval section swept out of its side. Glossy (low roughness, a clear coat). `color` its glaze; it is
+## turned by `rot_y` (NAN: a turn of its own from where it stands, so a row of mugs does not all point one way).
+static func mug(parent: Node3D, pos: Vector3, color := Color(0.93, 0.92, 0.9), rot_y := NAN) -> Node3D:
+	var h := Node3D.new()
+	h.name = "Mug"
+	parent.add_child(h)
+	h.position = pos
+	h.rotation.y = rot_y if not is_nan(rot_y) else fposmod(pos.x * 13.17 + pos.z * 7.31, TAU)
+	if prop_model(h, "mug", Vector3.ZERO):                      # the user's mug (white, a blue line, coffee in it)
+		return h
+	var key := "mug_glaze_" + color.to_html()
+	var glaze: Material = _cached(key, func():
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = 0.24
+		m.metallic_specular = 0.5
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.45
+		m.clearcoat_roughness = 0.12
+		return m)
+	var foot: Material = _cached("mug_foot", func(): return Mats.std(Color(0.72, 0.69, 0.63), 0.85))
+	for part: Array in [[_mug_body(), glaze], [_mug_handle(), glaze], [_mug_foot(), foot]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = part[0]
+		mi.material_override = part[1]
+		h.add_child(mi)
+	return h
+
+
+const MUG_H := 0.095
+const MUG_R := 0.041
+const MUG_WALL := 0.0045
+static var _mug_meshes := {}
+
+
+## The mug's body: one lathe from the middle of its inside floor, up the inside, over the rolled rim, down the outside
+## and round under to the foot ring's outer edge.
+static func _mug_body() -> ArrayMesh:
+	if _mug_meshes.has("body"):
+		return _mug_meshes.body
+	var ro := MUG_R
+	var ri := MUG_R - MUG_WALL
+	var p := PackedVector2Array()
+	p.append(Vector2(0.0, 0.011))                      # the inside floor
+	p.append(Vector2(ri * 0.55, 0.011))
+	p.append(Vector2(ri - 0.006, 0.0112))
+	_arc(p, Vector2(ri - 0.006, 0.017), 0.006, -PI * 0.5, 0.0, 5)       # floor into the inside wall
+	p.append(Vector2(ri, MUG_H * 0.55))
+	p.append(Vector2(ri, MUG_H - MUG_WALL * 0.5))
+	_arc(p, Vector2(ri + MUG_WALL * 0.5, MUG_H - MUG_WALL * 0.5), MUG_WALL * 0.5, PI, 0.0, 8)   # the rolled rim
+	p.append(Vector2(ro, MUG_H * 0.5))
+	p.append(Vector2(ro, 0.009))
+	_arc(p, Vector2(ro - 0.0075, 0.009), 0.0075, 0.0, -PI * 0.5 + 0.35, 6)   # rounding under to the foot
+	_mug_meshes["body"] = lathe(p, 48)
+	return _mug_meshes.body
+
+
+## The unglazed foot ring and the recessed base inside it.
+static func _mug_foot() -> ArrayMesh:
+	if _mug_meshes.has("foot"):
+		return _mug_meshes.foot
+	var ro := MUG_R
+	var p := PackedVector2Array()
+	var a := -PI * 0.5 + 0.35
+	p.append(Vector2(ro - 0.0075 + 0.0075 * cos(a), 0.009 + 0.0075 * sin(a)))
+	p.append(Vector2(ro - 0.0085, 0.0003))
+	p.append(Vector2(ro - 0.0125, 0.0))
+	p.append(Vector2(ro - 0.0145, 0.0025))
+	p.append(Vector2(ro - 0.017, 0.0032))
+	p.append(Vector2(0.0, 0.0034))
+	_mug_meshes["foot"] = lathe(p, 48)
+	return _mug_meshes.foot
+
+
+## The handle: a D-shaped loop (a squarish half oval) in the mug's XY plane on its +X side, its ends buried in the
+## wall, swept with an oval section.
+static func _mug_handle() -> ArrayMesh:
+	if _mug_meshes.has("handle"):
+		return _mug_meshes.handle
+	var c := Vector2(MUG_R + 0.004, 0.049)
+	var ax := 0.028
+	var ay := 0.031
+	var path := PackedVector3Array()
+	var steps := 32
+	for i in steps + 1:
+		var th := lerpf(deg_to_rad(96.0), deg_to_rad(-96.0), float(i) / steps)      # (its ends 1.5 mm into the wall, nowhere through it)
+		var cx := cos(th)
+		var sy := sin(th)
+		var e := 2.0 / 2.7                                # a superellipse: squarer than an oval, like the photo's
+		path.append(Vector3(c.x + ax * signf(cx) * pow(absf(cx), e), c.y + ay * signf(sy) * pow(absf(sy), e), 0.0))
+	_mug_meshes["handle"] = tube(path, Vector2(0.0052, 0.0062), 16)
+	return _mug_meshes.handle
+
+
+## Points round an arc (centre `c`, radius `r`) from angle `a0` to `a1`, appended to `p` (the start point included).
+static func _arc(p: PackedVector2Array, c: Vector2, r: float, a0: float, a1: float, n: int) -> void:
+	for k in n + 1:
+		var a := lerpf(a0, a1, float(k) / n)
+		p.append(c + Vector2(cos(a), sin(a)) * r)
+
+
+## A surface of revolution about Y from `profile` (x = radius, y = height), smooth normals: each point's normal is
+## square to the profile there (to its left as the profile runs: up the inside of a cup faces in, down its outside
+## faces out). `sides` round.
+static func lathe(profile: PackedVector2Array, sides: int) -> ArrayMesh:
+	BevelBox._learn()
+	var pts := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n := profile.size()
+	var total := 0.0
+	var lens := PackedFloat32Array([0.0])
+	for k in range(1, n):
+		total += profile[k].distance_to(profile[k - 1])
+		lens.append(total)
+	for k in n:
+		var t := (profile[mini(k + 1, n - 1)] - profile[maxi(k - 1, 0)]).normalized()
+		var pn := Vector2(-t.y, t.x)
+		for i in sides + 1:
+			var th := TAU * float(i) / sides
+			var s := sin(th)
+			var cs := cos(th)
+			pts.append(Vector3(s * profile[k].x, profile[k].y, cs * profile[k].x))
+			nrm.append(Vector3(s * pn.x, pn.y, cs * pn.x).normalized())
+			uvs.append(Vector2(float(i) / sides, lens[k] / maxf(total, 1e-6)))
+	var w := sides + 1
+	for k in n - 1:
+		for i in sides:
+			_quad_wound(idx, pts, nrm, k * w + i, k * w + i + 1, (k + 1) * w + i, (k + 1) * w + i + 1)
+	return _array_mesh(pts, nrm, uvs, idx)
+
+
+## A tube along `path` with an elliptical section (`half`: across the path's plane, along its normal), smooth, `sides`
+## round; its ends left open (buried in what it joins).
+static func tube(path: PackedVector3Array, half: Vector2, sides: int) -> ArrayMesh:
+	BevelBox._learn()
+	var pts := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n := path.size()
+	var up := Vector3(0, 0, 1)
+	for k in n:
+		var t := (path[mini(k + 1, n - 1)] - path[maxi(k - 1, 0)]).normalized()
+		var b := up - t * t.dot(up)
+		b = b.normalized()
+		var nn := b.cross(t).normalized()
+		for i in sides + 1:
+			var th := TAU * float(i) / sides
+			var cs := cos(th)
+			var s := sin(th)
+			pts.append(path[k] + b * (cs * half.x) + nn * (s * half.y))
+			nrm.append((b * (cs / half.x) + nn * (s / half.y)).normalized())
+			uvs.append(Vector2(float(i) / sides, float(k) / (n - 1)))
+	var w := sides + 1
+	for k in n - 1:
+		for i in sides:
+			_quad_wound(idx, pts, nrm, k * w + i, k * w + i + 1, (k + 1) * w + i, (k + 1) * w + i + 1)
+	return _array_mesh(pts, nrm, uvs, idx)
+
+
+## Two triangles for the quad a b / c d, each wound the way the engine's front faces wind (BevelBox._wind) for the
+## normals at its corners.
+static func _quad_wound(idx: PackedInt32Array, pts: PackedVector3Array, nrm: PackedVector3Array, a: int, b: int, c: int, d: int) -> void:
+	for tri: Array in [[a, b, c], [b, d, c]]:
+		var tn := (pts[tri[1]] - pts[tri[0]]).cross(pts[tri[2]] - pts[tri[0]])
+		if tn.length_squared() < 1e-18:
+			continue
+		if signf(tn.dot(nrm[tri[0]] + nrm[tri[1]] + nrm[tri[2]])) == BevelBox._wind:
+			idx.append_array([tri[0], tri[1], tri[2]])
+		else:
+			idx.append_array([tri[0], tri[2], tri[1]])
+
+
+static func _array_mesh(pts: PackedVector3Array, nrm: PackedVector3Array, uvs: PackedVector2Array, idx: PackedInt32Array) -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pts
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 static func ashtray(parent: Node3D, pos: Vector3) -> void:
@@ -1670,7 +2034,10 @@ static func dress(parent: Node3D, pos: Vector3, rot_y: float, size: Vector2, ite
 			"pc_off":
 				old_pc(h, p, r, "off")
 			"pile":
-				paper_stack(h, p, rng.randi_range(6, 14), r)
+				if ResourceLoader.exists(PROPS + "doc_tray_mesh.res") and not OS.get_cmdline_user_args().has("--no-tripo"):
+					trays(h, p, r)                         # (the user's document models stand for papers on desks)
+				else:
+					paper_stack(h, p, rng.randi_range(6, 14), r)
 			"bundle":
 				bundle(h, p, r)
 			"binders":
@@ -1690,7 +2057,13 @@ static func dress(parent: Node3D, pos: Vector3, rot_y: float, size: Vector2, ite
 			"plant":
 				potted_plant(h, p, 0.45, rng.randi_range(1, 99))
 			"folders":
-				folders(h, p, r, rng.randi_range(6, 16), rng)
+				if ResourceLoader.exists(PROPS + "doc_tray_mesh.res") and not OS.get_cmdline_user_args().has("--no-tripo"):
+					if rng.randi() % 2 == 0:                # the user's document tray or binder set in their place
+						trays(h, p, r)
+					else:
+						binders(h, p + Basis(Vector3.UP, r) * Vector3(-0.145, 0, 0), r, 4, 1)
+				else:
+					folders(h, p, r, rng.randi_range(6, 16), rng)
 			"photos":
 				for k in rng.randi_range(3, 6):
 					var ph := Geo.box(h, p + Vector3(rng.randf_range(-0.15, 0.15), 0.002 + k * 0.001, rng.randf_range(-0.1, 0.1)),

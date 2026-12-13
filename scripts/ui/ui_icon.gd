@@ -80,6 +80,11 @@ func _draw() -> void:
 			draw_arc(Vector2(15, 11), 5.0, PI, TAU, 16, c, w, true)
 			draw_line(Vector2(10, 11), Vector2(10, 13), c, w)
 			draw_line(Vector2(20, 11), Vector2(20, 13), c, w)
+		"hammer":
+			# an escape hammer: a head with a point either end across a slanting handle
+			draw_polyline(PackedVector2Array([Vector2(5, 9), Vector2(9, 6), Vector2(21, 6), Vector2(25, 9), Vector2(21, 12), Vector2(9, 12), Vector2(5, 9)]), c, w)
+			draw_line(Vector2(15, 12), Vector2(15, 27), c, w + 1.2)
+			draw_line(Vector2(12.5, 22), Vector2(17.5, 22), c, w)
 		"key":
 			draw_arc(Vector2(9, 15), 5.5, 0, TAU, 24, c, w, true)
 			draw_line(Vector2(14.5, 15), Vector2(27, 15), c, w)
@@ -177,6 +182,18 @@ func _draw() -> void:
 				for col in 5:
 					draw_rect(Rect2(5.5 + col * 4.2, 10.5 + row * 4.2, 2.6, 2.6), c)
 			draw_rect(Rect2(9.5, 19, 11, 2.4), c)
+		"scanner":
+			# a barcode gun: a head with its red window, a pistol grip slanting back, the trigger
+			draw_polyline(PackedVector2Array([Vector2(5, 8), Vector2(25, 8), Vector2(25, 15), Vector2(5, 15), Vector2(5, 8)]), c, w)
+			draw_line(Vector2(25, 9.5), Vector2(25, 13.5), c, w + 1.2)
+			draw_polyline(PackedVector2Array([Vector2(9, 15), Vector2(7, 26), Vector2(12, 26), Vector2(14, 15)]), c, w)
+			draw_line(Vector2(16, 15), Vector2(15, 19), c, w)
+		"mop":
+			# a mop: a long handle, the head of strings splayed at its foot
+			draw_line(Vector2(21, 3), Vector2(13, 20), c, w + 0.4)
+			draw_line(Vector2(9, 21), Vector2(18, 21), c, w + 0.6)
+			for k in 5:
+				draw_line(Vector2(9.5 + k * 2.0, 21), Vector2(7 + k * 3.0, 27), c, w)
 		"film":
 			draw_rect(Rect2(5, 4, 20, 22), c, false, w)
 			for y in [8.0, 13.0, 18.0, 23.0]:

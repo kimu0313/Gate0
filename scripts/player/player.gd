@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## First-person night inspector: walk/sprint, head bob, surface footsteps, flashlight,
+## First-person night inspector: walk/sprint/crouch (hold CTRL), head bob, surface footsteps, flashlight,
 ## close-eyes (hold C), interaction ray, conveyor riding, camera shake.
 
 signal interact_target_changed(prompt: String)
@@ -74,6 +74,20 @@ var _bob_prev := 0.0
 var _bob_amp := 0.0
 const BOB_WALK := 0.022
 const BOB_SPRINT := 0.032
+## Crouching (user, 2026-12-08: "crtl로 웅크리는 기능도 넣어줘"): hold the crouch key ([CTRL], rebindable) — the eyes
+## come down CROUCH_DROP, you creep at CROUCH_SPEED (no running), your steps are quieter and the capsule is
+## CROUCH_HEIGHT tall, so you fit under what is low; let go and you stand up once there is room over you (_headroom).
+## A scene that takes the controls (cutscene) stands you up. Scripted eye drops (view_drop) come on top of it.
+const CROUCH_DROP := 0.62           # eyes at 1.0 m
+const CROUCH_SPEED := 1.1
+const CROUCH_HEIGHT := 1.1          # the capsule crouched
+const STAND_HEIGHT := 1.75
+const CROUCH_STEP_DB := -6.0
+var crouching := false
+var crouch_t := 0.0                 # 0 standing .. 1 down (eased: the eyes follow it)
+var _crouch_prev := 0.0
+var _cap: CapsuleShape3D
+var _cap_shape: CollisionShape3D
 
 
 func _ready() -> void:
@@ -85,10 +99,12 @@ func _ready() -> void:
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
-	cap.height = 1.75
+	cap.height = STAND_HEIGHT
 	cs.shape = cap
-	cs.position = Vector3(0, 0.875, 0)
+	cs.position = Vector3(0, STAND_HEIGHT * 0.5, 0)
 	add_child(cs)
+	_cap = cap
+	_cap_shape = cs
 	head = Node3D.new()
 	add_child(head)
 	head.position = Vector3(0, EYE_HEIGHT, 0)
@@ -97,6 +113,7 @@ func _ready() -> void:
 	camera.current = true
 	camera.near = 0.05
 	camera.far = 600.0
+	camera.cull_mask &= ~Geo.VIS_LENS             # (what only a lens sees: Geo.VIS_LENS)
 	camera.fov = Game.settings.fov
 	flashlight = SpotLight3D.new()
 	camera.add_child(flashlight)
@@ -110,6 +127,9 @@ func _ready() -> void:
 	flashlight.shadow_enabled = true
 	flashlight.light_volumetric_fog_energy = 0.9      # the beam shows in the haze, the dust shines in it
 	flashlight.visible = false
+	# your own body (PlayerBody): looking down, and in the lift's mirror
+	if PlayerBody.available():
+		PlayerBody.create(self)
 	# footsteps carry their own room (recorded in the space), so they stay on SFX, off the World bus's room reverb
 	# (Snd.setup_3d only moves players already on SFX); three players take turns so each step's echo rings out
 	# under the next one
@@ -153,6 +173,7 @@ func teleport(xform: Transform3D) -> void:
 	_walk_path.clear()
 	_glance = Vector3.INF
 	_glance_vel = Vector2.ZERO
+	_crouch_prev = crouch_t
 
 
 ## Cutscenes: the player walks to a floor point by themselves (steps, head bob and collisions as usual) while
@@ -285,9 +306,17 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if controls_enabled and not cutscene:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# --- crouch (held) ---
+	var want_crouch := controls_enabled and not cutscene and Input.is_action_pressed("crouch")
+	if want_crouch and not crouching:
+		_set_crouch(true)
+	elif not want_crouch and crouching and _headroom():
+		_set_crouch(false)
+	_crouch_prev = crouch_t
+	crouch_t = move_toward(crouch_t, 1.0 if crouching else 0.0, delta * (5.0 if crouching else 4.0))
 	var sprinting := Input.is_action_pressed("sprint") and input.y < -0.1 and stamina > 0.2 and controls_enabled and not camera_mode \
-			and not no_sprint
-	var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+			and not no_sprint and not crouching
+	var speed := SPRINT_SPEED if sprinting else (CROUCH_SPEED if crouching else WALK_SPEED)
 	if camera_mode:
 		speed *= 0.45
 	if eyes > 0.5:
@@ -348,7 +377,7 @@ func _physics_process(delta: float) -> void:
 		_bob_t += delta * hspeed * (2.2 if sprinting else 2.65)
 		if floori(_bob_t / PI + 0.5) > before:
 			_footstep(sprinting)
-		bob_target = (BOB_SPRINT if sprinting else BOB_WALK) * clampf(hspeed / WALK_SPEED, 0.0, 1.0)
+		bob_target = (BOB_SPRINT if sprinting else BOB_WALK) * clampf(hspeed / WALK_SPEED, 0.0, 1.0) * (0.7 if crouching else 1.0)
 	else:
 		_bob_t = lerpf(_bob_t, roundf(_bob_t / PI) * PI, delta * 4.0)
 	_bob_amp = lerpf(_bob_amp, bob_target, clampf(delta * 4.0, 0.0, 1.0))   # eases between still, walk and sprint
@@ -382,7 +411,9 @@ func _process(_delta: float) -> void:
 	var sh := _shake * _shake
 	var shake_off := Vector3(sin(_shake_t * 1.3) * sh * 0.05, cos(_shake_t * 1.7) * sh * 0.05, 0)
 	var lag := global_basis.inverse() * ((_pos_prev - global_position) * (1.0 - f))
-	head.position = Vector3(0, EYE_HEIGHT - view_drop, 0) + bob + shake_off + lag
+	var down := lerpf(_crouch_prev, crouch_t, f)
+	down = down * down * (3.0 - 2.0 * down) * CROUCH_DROP        # (eased in and out)
+	head.position = Vector3(0, EYE_HEIGHT - view_drop - down, 0) + bob + shake_off + lag
 	head.rotation.z = sin(t * 0.5) * _bob_amp * 0.22 + sin(_shake_t) * sh * 0.03 + view_roll
 
 
@@ -407,15 +438,8 @@ func _update_interact() -> void:
 func _footstep(sprinting: bool) -> void:
 	var surface := "tile"
 	if terminal:
-		var p := global_position
-		# the main story's warped airport is the terminal: its floors are where they always were
-		var z := terminal.zone_at(p) if zone == "warped" else zone
-		match z:
-			"gates":
-				surface = "tile" if absf(p.x) < 3.0 else "carpet"
-			"bridge0", "jetbridge", "cabin":
-				surface = "carpet"
-			"office", "secoffice", "storage", "maint":
+		match zone:
+			"secoffice":
 				surface = "tileroom"
 	if conveyor_vel.length() > 0.01 or _on_metal():
 		surface = "metal"
@@ -426,9 +450,33 @@ func _footstep(sprinting: bool) -> void:
 	_feet = _feet_pool[_feet_i]
 	_feet.stream = s
 	# steady steps: only a light touch of variation on top of the takes themselves
-	_feet.volume_db = (-4.0 if sprinting else -8.0) + STEP_DB.get(surface, 0.0) + randf_range(-0.6, 0.6)
+	_feet.volume_db = (-4.0 if sprinting else -8.0) + STEP_DB.get(surface, 0.0) + randf_range(-0.6, 0.6) \
+			+ (CROUCH_STEP_DB if crouching else 0.0)
 	_feet.pitch_scale = randf_range(0.97, 1.03)
 	_feet.play()
+
+
+## Down or up: the capsule shrinks at once going down (its feet stay where they are) and grows back going up (only
+## called once _headroom says it fits); the eyes follow on their own (crouch_t).
+func _set_crouch(on: bool) -> void:
+	crouching = on
+	var h := CROUCH_HEIGHT if on else STAND_HEIGHT
+	_cap.height = h
+	_cap_shape.position = Vector3(0, h * 0.5, 0)
+
+
+## Room to stand up: nothing of the world in the slice between the crouched capsule's top and the standing one's
+## (a little narrower than the body, so a wall you lean on does not count).
+func _headroom() -> bool:
+	var sl := CylinderShape3D.new()
+	sl.radius = 0.3
+	sl.height = STAND_HEIGHT - CROUCH_HEIGHT
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sl
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, (STAND_HEIGHT + CROUCH_HEIGHT) * 0.5 + 0.01, 0))
+	q.collision_mask = Geo.LAYER_WORLD
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 func _on_metal() -> bool:

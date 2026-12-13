@@ -9,6 +9,9 @@ const LAYER_PLAYER := 2
 const LAYER_INTERACT := 4
 const LAYER_AUDIO := 512        # reverb zones (Terminal) found by every AudioStreamPlayer3D's area_mask
 const VIS_PORTAL_HIDDEN := 1 << 19   # render layer 20: seen by your eye, not by a PortalView (what stands behind its doorway)
+## Render layer 16: seen only through a lens — a CCTV feed's camera or the shots on a camera found lying about — never
+## by your own eye (the player's camera leaves it out): who stands on a monitor but not in the room.
+const VIS_LENS := 1 << 15
 ## Render layer 17: small closed rooms lit only by their own lamps — the lift cars and the stair lobbies, built twice
 ## (one on each floor they join) and swapped while shut, so nothing from outside may light either copy (Terminal
 ## takes it out of every other light), and the night-duty room. seal() puts a node and its lights on it.
@@ -128,11 +131,86 @@ static func bundled_font(path: String, system_names: Array, msdf := false) -> Fo
 	return f
 
 
-static func box(parent: Node, pos: Vector3, size: Vector3, mat: Material, collide := true, rot_y := 0.0) -> MeshInstance3D:
+## Rounded edges everywhere (user 2026-12-12: "모든 에셋들이 전체적으로 리얼리스틱했으면 좋겠어 곡선도 섞여있고. 면
+## 갯수도 많고 지금 너무 도형느낌 나"): boxes and cylinders get rounded edges (BevelBox / BevelCyl) unless they are
+## architecture (longer than BEVEL_MAX_LEN, or walls: Geo.wall passes bevel 0) or paper-thin. `-- --no-bevel` turns it
+## off for before/after captures.
+const BEVEL_MAX_LEN := 3.2
+const BEVEL_MIN_THICK := 0.006
+static var bevel_on := not OS.get_cmdline_user_args().has("--no-bevel")
+static var _box_meshes := {}
+static var _cyl_meshes := {}
+
+
+## The edge radius a box of `size` gets by default: a fifth of its thinnest side, at most 14 mm; none for paper-thin
+## parts and for anything longer than BEVEL_MAX_LEN (walls, slabs, beams: their joints would show as grooves).
+static func auto_bevel(size: Vector3) -> float:
+	var mn := minf(size.x, minf(size.y, size.z))
+	var mx := maxf(size.x, maxf(size.y, size.z))
+	if mx > BEVEL_MAX_LEN or mn < BEVEL_MIN_THICK:
+		return 0.0
+	var r := minf(mn * 0.2, 0.014)
+	return r if r >= 0.0012 else 0.0
+
+
+## The mesh Geo.box uses for `size`: a BevelBox shared by every box of that size and radius (`bevel` < 0: auto_bevel,
+## 0: square), or a plain BoxMesh of its own.
+static func box_mesh(size: Vector3, bevel := -1.0) -> BoxMesh:
+	var r := auto_bevel(size) if bevel < 0.0 else bevel
+	if r <= 0.0 or not bevel_on:
+		var bm := BoxMesh.new()
+		bm.size = size
+		return bm
+	var key := "%.4f,%.4f,%.4f,%.4f" % [size.x, size.y, size.z, r]
+	if _box_meshes.has(key):
+		return _box_meshes[key]
+	var bb := BevelBox.new()
+	bb.radius = r
+	bb.segments = 2 if r >= 0.004 else 1
+	bb.size = size
+	_box_meshes[key] = bb
+	return bb
+
+
+## Boxes batched as unit boxes scaled per instance (B1's halls build thousands that way) as one mesh of real-size
+## rounded boxes (box_mesh's, each turned and moved into place) in `mat`, added to `parent`. A scaled unit box cannot
+## keep its rounds round, hence real sizes. Returns the MeshInstance3D (null when `xforms` is empty).
+static func merge_boxes(parent: Node, mat: Material, xforms: Array) -> MeshInstance3D:
+	if xforms.is_empty():
+		return null
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var meshes := {}
+	for xf: Transform3D in xforms:
+		var bx := xf.basis.x.length()
+		var by := xf.basis.y.length()
+		var bz := xf.basis.z.length()
+		if bx < 1e-6 or by < 1e-6 or bz < 1e-6:
+			continue
+		var size := Vector3(bx, by, bz)
+		var key := "%.4f,%.4f,%.4f" % [bx, by, bz]
+		var m: Mesh = meshes.get(key)
+		if m == null:
+			m = box_mesh(size)
+			if not (m is BevelBox):          # (square: one shared plain box of this size)
+				var plain := BoxMesh.new()
+				plain.size = size
+				m = plain
+			meshes[key] = m
+		st.append_from(m, 0, Transform3D(Basis(xf.basis.x / bx, xf.basis.y / by, xf.basis.z / bz), xf.origin))
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+static func box(parent: Node, pos: Vector3, size: Vector3, mat: Material, collide := true, rot_y := 0.0, bevel := -1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	# (a large colliding box is architecture — wall pieces, lintels, slabs under BEVEL_MAX_LEN — whose joints with the
+	# pieces beside it would show as grooves: not rounded unless asked; small colliding props still are)
+	var arch := collide and bevel < 0.0 and maxf(size.x, maxf(size.y, size.z)) >= 1.0 and minf(size.x, minf(size.y, size.z)) >= 0.08
+	mi.mesh = box_mesh(size, 0.0 if arch else bevel)
 	mi.material_override = mat
 	parent.add_child(mi)
 	mi.position = pos
@@ -166,15 +244,38 @@ static func blocker(parent: Node, pos: Vector3, size: Vector3, rot_y := 0.0) -> 
 	return body
 
 
-static func cyl(parent: Node, pos: Vector3, radius: float, height: float, mat: Material, collide := false, sides := 16) -> MeshInstance3D:
+## The mesh Geo.cyl uses: a BevelCyl with rounded rims shared per size (`bevel` < 0: a quarter of the radius or the
+## height, at most 6 mm; 0: square), its sides from its radius unless given (`sides` < 0: 12 for a rivet, ~40 for a
+## big pipe).
+static func cyl_mesh(radius: float, height: float, sides := -1, bevel := -1.0) -> CylinderMesh:
+	var n := sides if sides > 0 else clampi(int(radius * 220.0) + 12, 12, 48)
+	var rb := minf(minf(radius, height) * 0.25, 0.006) if bevel < 0.0 else bevel
+	if rb < 0.0008 or not bevel_on:
+		var cm := CylinderMesh.new()
+		cm.top_radius = radius
+		cm.bottom_radius = radius
+		cm.height = height
+		cm.radial_segments = n if bevel_on else (sides if sides > 0 else 16)
+		cm.rings = 1
+		return cm
+	var key := "%.4f,%.4f,%d,%.4f" % [radius, height, n, rb]
+	if _cyl_meshes.has(key):
+		return _cyl_meshes[key]
+	var bc := BevelCyl.new()
+	bc.bevel = rb
+	bc.bevel_steps = 2 if rb < 0.003 else 3
+	bc.top_radius = radius
+	bc.bottom_radius = radius
+	bc.height = height
+	bc.radial_segments = n
+	bc.rings = 1
+	_cyl_meshes[key] = bc
+	return bc
+
+
+static func cyl(parent: Node, pos: Vector3, radius: float, height: float, mat: Material, collide := false, sides := -1, bevel := -1.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = height
-	cm.radial_segments = sides
-	cm.rings = 1
-	mi.mesh = cm
+	mi.mesh = cyl_mesh(radius, height, sides, bevel)
 	mi.material_override = mat
 	parent.add_child(mi)
 	mi.position = pos
@@ -196,8 +297,8 @@ static func sphere(parent: Node, pos: Vector3, radius: float, mat: Material) -> 
 	var sm := SphereMesh.new()
 	sm.radius = radius
 	sm.height = radius * 2.0
-	sm.radial_segments = 16
-	sm.rings = 8
+	sm.radial_segments = 32 if bevel_on else 16
+	sm.rings = 16 if bevel_on else 8
 	mi.mesh = sm
 	mi.material_override = mat
 	parent.add_child(mi)
@@ -453,9 +554,9 @@ static func _wall_piece(parent: Node, a: Vector2, along_x: bool, dir: float, s: 
 	var seg_len := e - s
 	var h := y1 - y0
 	if along_x:
-		box(parent, Vector3(a.x + mid, (y0 + y1) * 0.5, a.y), Vector3(seg_len, h, thickness), mat)
+		box(parent, Vector3(a.x + mid, (y0 + y1) * 0.5, a.y), Vector3(seg_len, h, thickness), mat, true, 0.0, 0.0)
 	else:
-		box(parent, Vector3(a.x, (y0 + y1) * 0.5, a.y + mid), Vector3(thickness, h, seg_len), mat)
+		box(parent, Vector3(a.x, (y0 + y1) * 0.5, a.y + mid), Vector3(thickness, h, seg_len), mat, true, 0.0, 0.0)
 
 
 static func area(parent: Node, pos: Vector3, size: Vector3, mask := LAYER_PLAYER) -> Area3D:

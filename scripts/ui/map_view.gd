@@ -17,7 +17,7 @@ var _origin := Vector2.ZERO
 
 const SIDE_W := 380.0
 const PAD := 30.0
-const ZONE_ORDER := ["hall", "office", "baggage", "storage", "maint", "security", "corridor", "gates", "bridge0"]
+const ZONE_ORDER := ["secoffice"]   # (the rest of the terminal was removed, 2026-12-01)
 
 
 func _process(delta: float) -> void:
@@ -40,8 +40,6 @@ func _map_rect(r: Rect2) -> Rect2:
 func _zones() -> Array:
 	var out := []
 	for zn in ZONE_ORDER:
-		if zn == "bridge0" and terminal.gate0_parts == null:
-			continue
 		out.append(zn)
 	return out
 
@@ -107,12 +105,6 @@ func _draw() -> void:
 			if lit:
 				draw_circle(lp, 9.0, Color(UiKit.SIGNAL, 0.18))
 			draw_circle(lp, 5.0, UiKit.SIGNAL_TEXT if lit else Color("3a4552"))
-	# facilities
-	for fac in terminal.facilities.values():
-		var fp: Vector3 = (fac as Facility).focus_position()
-		var mp := _to_map(Vector2(fp.x, fp.z))
-		draw_circle(mp, 4.0, Color(UiKit.OPS, 0.85))
-		draw_arc(mp, 7.0, 0, TAU, 16, Color(UiKit.OPS, 0.3), 1.5, true)
 	# zone names on top (inside when they fit, else outside on a plate with a leader line)
 	var placed: Array = []
 	for zn in _zones():
@@ -248,16 +240,5 @@ func _draw_side(r: Rect2, target_zone: String, f: Font, disp: Font) -> void:
 		draw_string(f, Vector2(x, yy), UiKit.t("신호 없음 · NO SIGNAL"), HORIZONTAL_ALIGNMENT_LEFT, w, 20, Color(UiKit.ALERT, blink))
 
 
-func _locked(zn: String) -> bool:
-	match zn:
-		"baggage":
-			return terminal.shutters.has("baggage") and not terminal.shutters.baggage.is_open
-		"security":
-			return not terminal.shutters.security.is_open
-		"corridor":
-			return not terminal.shutters.corridor.is_open
-		"gates":
-			return not terminal.shutters.gates.is_open
-		"maint":
-			return not terminal.doors.maint.is_open
+func _locked(_zn: String) -> bool:
 	return false

@@ -7,10 +7,17 @@ extends Control
 ## 새 게임 plays the prologue (scripts/story/prologue.gd), which ends by coming back here with the main story saved, so
 ## 계속하기 is then at the top. A plain launch shows the menu at once; the full opening above plays after the prologue
 ## (any key or click skips it).
+##
+## The look (2026-12-11, the user picked B · 정적 from the mock-ups): behind the title the 4F corridor after the
+## breakdown, the office's red light spilling down it (assets/ui/title_backdrop.png, a still rendered from the game,
+## graded, pushed in slowly and grained by shaders/ui_title_bg.gdshader); a thin spaced serif GATE 0 with a hairline
+## under it; the menu a centred column of serif words; only "헤드폰 착용을 권장합니다" at the foot. The jet bridge that
+## stood behind the title before is no longer built here.
 
-var _world: Node3D
-var _cam: Camera3D
-var _bridge: JetBridge
+const BACKDROP := "res://assets/ui/title_backdrop.png"
+var _bg: TextureRect
+var _bg_mat: ShaderMaterial
+var _flicker := 1.0
 var _t := 0.0
 var _black: ColorRect
 var _main: Control
@@ -25,9 +32,12 @@ var _confirm: PanelContainer
 var _confirm_rows: Array = []
 var _state := "wait"            # wait | intro | menu
 var _intro_id := 0
-const TITLE_MID := 540.0         # title centre while it appears (1080p canvas)
-const TITLE_UP := 250.0          # ... and once the menu is in
+const TITLE_MID := 470.0         # title centre while it appears (1080p canvas)
+const TITLE_UP := 372.0          # ... and once the menu is in
 ## The title screen's sound, at the levels the menu has always had: the menu music over the night room tone.
+## The title music: tools/gen_music_title.gd's airport-at-night loop (user, 2026-12-11: "음악도 공항 공포랑 어울리는 브금
+## 넣어줘 게임 메인화면에서"; the old menu_music_loop.wav stays on disk, unused).
+const MUSIC := "title_dread_loop"
 const MUSIC_DB := -10.0
 const AMB_DB := -6.0
 var _after_prologue := false      # straight after the prologue: the title and "press any key", nothing else
@@ -77,65 +87,42 @@ func _after_boot() -> void:
 
 
 # =========================================================================================
-# backdrop: the gate at the end of the boarding bridge, in the dark
+# backdrop: the 4F corridor in the office's red light (a still from the game)
 # =========================================================================================
 func _build_backdrop() -> void:
-	var vpc := SubViewportContainer.new()
-	vpc.stretch = true
-	UiKit.full_rect(vpc)
-	vpc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(vpc)
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1920, 1080)
-	vp.msaa_3d = Viewport.MSAA_2X
-	vpc.add_child(vp)
-	_world = Node3D.new()
-	vp.add_child(_world)
-	var atm := Atmosphere.new()
-	_world.add_child(atm)
-	atm.setup("night")
-	atm.env.tonemap_exposure = 0.9
-	_bridge = JetBridge.new()
-	_world.add_child(_bridge)
-	_bridge.build()
-	_bridge.zone.set_on(true, true)
-	_bridge.zone.night_dim = 0.5
-	_bridge.set_board(JetBridge.BOARD_NO_DEST, false)
-	_cam = Camera3D.new()
-	_cam.fov = 58.0
-	_world.add_child(_cam)
-	_cam.current = true
-	var shade := TextureRect.new()
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	g.colors = PackedColorArray([Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.15), Color(0, 0, 0, 0.75)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0, 0)
-	gt.fill_to = Vector2(0, 1)
-	shade.texture = gt
-	shade.stretch_mode = TextureRect.STRETCH_SCALE
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	UiKit.full_rect(shade)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
+	_bg = TextureRect.new()
+	_bg.texture = load(BACKDROP)
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	UiKit.full_rect(_bg)
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_mat = ShaderMaterial.new()
+	_bg_mat.shader = load("res://shaders/ui_title_bg.gdshader")
+	_bg.material = _bg_mat
+	add_child(_bg)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if _press_ready:
 		_press.modulate.a = 0.45 + 0.55 * (0.5 + 0.5 * cos(_t * 3.2))      # breathing, like a waiting sign
-	# a slow drift toward the gate
-	var k := fmod(_t * 0.06, 1.0)
-	var z := lerpf(-JetBridge.LENGTH + 13.0, -JetBridge.LENGTH + 8.5, k)
-	_cam.global_position = _bridge.to_global(Vector3(0.35 + sin(_t * 0.11) * 0.25, 1.55 + sin(_t * 0.19) * 0.03, z))
-	_cam.rotation = Vector3(0.0 + sin(_t * 0.15) * 0.01, sin(_t * 0.07) * 0.03, 0.0)
-	# the sign's tube stutters now and then
-	if _state == "menu" and randf() < delta * 0.2 and not Game.settings.reduce_motion:
-		var tw := _title.create_tween()
-		for a in [0.55, 1.0, 0.7, 1.0]:
-			tw.tween_property(_title, "modulate:a", a, randf_range(0.03, 0.07))
-		Snd.play("flicker_zap", -30.0, randf_range(1.2, 1.4))
+	# a slow push down the corridor and back, over about two minutes
+	var still: bool = Game.settings.reduce_motion
+	_bg_mat.set_shader_parameter("zoom", 1.0 if still else 1.02 + 0.05 * (0.5 - 0.5 * cos(_t * 0.05)))
+	_bg_mat.set_shader_parameter("grain_speed", 0.0 if still else 24.0)
+	# the red light stutters now and then
+	if _state == "menu" and randf() < delta * 0.12 and not still:
+		var tw := create_tween()
+		var from := _flicker
+		for v in [0.45, 1.0, 0.7, 0.9, 1.0]:
+			tw.tween_method(_set_flicker, from, v, randf_range(0.03, 0.08))
+			from = v
+		Snd.play("flicker_zap", -32.0, randf_range(0.8, 1.0))
+
+
+func _set_flicker(v: float) -> void:
+	_flicker = v
+	_bg_mat.set_shader_parameter("flicker", v)
 
 
 # =========================================================================================
@@ -161,37 +148,36 @@ func _build_ui() -> void:
 	_title = TitleLogo.new()
 	_title_box.add_child(_title)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 2)
+	_list.add_theme_constant_override("separation", 0)
 	_list.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_list.offset_left = -260
 	_list.offset_right = 260
-	_list.offset_top = 650
+	_list.offset_top = 512
 	_main.add_child(_list)
 	_build_rows()
-	_press = UiKit.label("계속하려면 아무 키나 누르세요", 24, UiKit.TEXT, "sans", 500)
+	_press = UiKit.label("계속하려면 아무 키나 누르세요", 24, Color("b1aca3"), "serif", 400)
 	_press.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_press.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_press.offset_left = -480
 	_press.offset_right = 480
-	_press.offset_top = 690
+	_press.offset_top = 560
 	_press.modulate.a = 0.0
 	_press.visible = _after_prologue
 	_main.add_child(_press)
+	# the foot: only the headphones line, small, spaced, centred
 	_foot = HBoxContainer.new()
 	_foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_foot.offset_left = 140
-	_foot.offset_right = -110
-	_foot.offset_top = -86
-	_foot.offset_bottom = -46
-	_foot.add_theme_constant_override("separation", 22)
+	_foot.offset_top = -84
+	_foot.offset_bottom = -50
+	_foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	_main.add_child(_foot)
-	_foot.add_child(UiKit.label("1인칭 리미널 호러", 16, UiKit.TEXT_DIM))
-	_foot.add_child(UiKit.spacer())
-	var hp := UiIcon.make("headphones", 22, UiKit.TEXT_DIM)
-	hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var hp := UiKit.label("헤드폰 착용을 권장합니다", 18, Color("87837b"), "serif", 400)
+	var spaced := FontVariation.new()
+	spaced.base_font = UiKit.font("serif", 400)
+	spaced.spacing_glyph = 4                          # letter-spacing, as the mock-up's .2em
+	hp.add_theme_font_override("font", spaced)
 	_foot.add_child(hp)
-	_foot.add_child(UiKit.label("헤드폰 착용을 권장합니다", 16, UiKit.TEXT_DIM))
-	_sub = UiKit.label("", 26, Color(0.9, 0.92, 0.95), "sans", 500)
+	_sub = UiKit.label("", 26, Color("d9d4cb"), "serif", 400)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_sub.offset_top = -190
@@ -216,7 +202,7 @@ func _build_rows() -> void:
 		["종료", func(): get_tree().quit()]])
 	var idx := 1
 	for it in items:
-		var row := SignRow.make("%02d" % idx, it[0], it[1], "", UiKit.SIGNAL if it[0] != "종료" else UiKit.ALERT)
+		var row := SignRow.make("%02d" % idx, it[0], it[1], "", UiKit.SIGNAL if it[0] != "종료" else UiKit.ALERT, 520, 56)
 		_list.add_child(row)
 		_rows.append(row)
 		idx += 1
@@ -269,8 +255,8 @@ func _build_confirm() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	_confirm.add_child(v)
-	v.add_child(UiKit.caption("NEW GAME", UiKit.SIGNAL_TEXT, 17))
-	v.add_child(UiKit.label("새 게임을 시작할까요?", 32, UiKit.TEXT, "sans", 900))
+	v.add_child(UiKit.caption("NEW GAME", UiKit.TEXT_MUTE, 16))
+	v.add_child(UiKit.label("새 게임을 시작할까요?", 32, UiKit.TEXT, "serif", 400))
 	var d := UiKit.label("저장된 진행이 지워집니다.", 18, UiKit.TEXT_DIM)
 	v.add_child(d)
 	var gap := Control.new()
@@ -340,7 +326,7 @@ func _reveal(delay: float) -> void:
 		UiFx.fade(_press, 1.0, 0.8, delay + 2.4)
 		get_tree().create_timer(delay + 3.0).timeout.connect(func(): _press_ready = true)
 	UiFx.stagger_slide(_rows, Vector2(0, 12), 0.08, 0.4, delay + 2.2)
-	Snd.set_music("menu_music_loop", MUSIC_DB, 2.0)          # comes in with the title
+	Snd.set_music(MUSIC, MUSIC_DB, 2.0)          # comes in with the title
 	Snd.set_ambience("amb_night_loop", AMB_DB, 2.0)
 	get_tree().create_timer(delay + 3.0).timeout.connect(func():
 		if _main.visible and not _rows.any(func(r): return r.lit):
@@ -358,7 +344,7 @@ func _reveal_now() -> void:
 	_title.modulate.a = 1.0
 	_foot.modulate.a = 1.0
 	UiFx.stagger_slide(_rows, Vector2(0, 8), 0.03, 0.18, 0.0)
-	Snd.set_music("menu_music_loop", MUSIC_DB, 1.5)
+	Snd.set_music(MUSIC, MUSIC_DB, 1.5)
 	Snd.set_ambience("amb_night_loop", AMB_DB, 1.5)
 	SignRow.select_first(_rows)
 

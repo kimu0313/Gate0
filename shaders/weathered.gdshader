@@ -17,10 +17,18 @@ uniform float brushed = 0.0;     // streaks along mesh-local x
 uniform float scratches = 0.0;   // thin bright scratches through the paint (0 none .. 1 many)
 uniform float runs = 0.0;        // rust patches drawn out downward, like runs (0 round .. 1 long)
 uniform vec3 scratch_color : source_color = vec3(0.72, 0.73, 0.72);
+// Broad patches where the paint is rubbed thin to pale steel, mottled at their edges (0 none .. 1 lots), and thin
+// rust-brown stains running straight down (0 none .. 1 many): the lockers (OfficeKit.locker_paint). Off by default.
+uniform float wear = 0.0;
+uniform vec3 wear_color : source_color = vec3(0.62, 0.63, 0.62);
+uniform float streaks = 0.0;
 // The noise in the mesh's own space (plus a per-instance seed) instead of world space: the service corridors' doors
 // (far from the origin, where this hash showed blocks; and the stair lobby's two copies must look the same).
 uniform bool local_space = false;
 instance uniform vec3 noise_seed = vec3(0.0);
+// World-space noise measured from here (the B1 baggage hall is built hundreds of metres from the origin; batched parts
+// there cannot use local_space, which is the unit mesh's own space). 0 everywhere else.
+uniform vec3 world_offset = vec3(0.0);
 
 varying vec3 wpos;
 varying vec3 lpos;
@@ -57,7 +65,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 P = local_space ? lpos + noise_seed : wpos;
+	vec3 P = local_space ? lpos + noise_seed : wpos - world_offset;
 	vec3 rp = P * scale * vec3(1.0, 1.0 - 0.8 * runs, 1.0);
 	float n = fbm(rp);
 	float n2 = fbm(P * scale * 3.1 + vec3(11.3, 4.7, 2.9));
@@ -65,6 +73,18 @@ void fragment() {
 	float g = smoothstep(0.35, 0.85, n2) * grime;
 	vec3 col = mix(base_color, rust_color, r);
 	col = mix(col, grime_color, g);
+	if (wear > 0.0) {
+		float wn = fbm(P * scale * 1.3 + vec3(3.3, 7.1, 1.9));
+		float wd = fbm(P * scale * 4.0 + vec3(9.1, 2.2, 6.6));
+		float wm = smoothstep(0.5 - wear * 0.15, 0.8 - wear * 0.15, wn + (wd - 0.5) * 0.12) * (1.0 - r);
+		col = mix(col, wear_color * (0.92 + 0.16 * wd), wm * 0.4);
+	}
+	if (streaks > 0.0) {
+		float sn = vnoise(vec3(P.x * 26.0, P.y * 0.8, P.z * 26.0));
+		float sm = smoothstep(0.35, 0.7, fbm(P * 2.6 + vec3(2.0, 5.0, 8.0)));
+		float st = smoothstep(0.72, 0.86, sn) * sm * streaks;
+		col = mix(col, rust_color * 0.85, st * 0.65);
+	}
 	// the fine detail fades out once a pixel covers it, so it never shimmers in the distance
 	float px = length(fwidth(wpos));
 	float streak = (vnoise(vec3(lpos.x * 3.0, lpos.y * 600.0, lpos.z * 600.0)) - 0.5) * brushed

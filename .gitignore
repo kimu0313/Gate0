@@ -10,3 +10,6 @@ __pycache__/
 # Local agent / MCP tool configs (may contain auth headers)
 .mcp.json
 .kimi-code/
+
+# Editor snapshot of the code-built level (scripts/debug/level_bake.gd, ~85 MB): re-bake locally, never commit
+scenes/levels/level_4f.tscn

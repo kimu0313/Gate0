@@ -1,6 +1,9 @@
 extends Node
 ## Debug: `-- --zfight-audit` (game or level scene): finds visible box faces that lie in the same plane, face the same
 ## way and overlap (z-fighting), prints them biggest first and quits. Boxes turned by multiples of 90° about Y only.
+## `--zfight-diff` keeps only pairs that look different there (another material, or other render layers — a sealed
+## room's surface lit by other lights): two faces of one world-space material in one plane draw the same, so wall
+## corners meeting do not count. `--zfight-near x,y,z,r` keeps only pairs within r metres of a global point.
 
 const EPS := 0.002          # metres apart that still counts as the same plane
 const MIN_AREA := 0.0004    # overlap (m²) worth reporting
@@ -31,6 +34,13 @@ func _ready() -> void:
 				if not faces.has(key):
 					faces[key] = []
 				faces[key].append([r, mi, coord])
+	var args := OS.get_cmdline_user_args()
+	var diff_only := args.has("--zfight-diff")
+	var near := Vector4.ZERO
+	var ni := args.find("--zfight-near")
+	if ni >= 0 and ni + 1 < args.size():
+		var p := args[ni + 1].split_floats(",")
+		near = Vector4(p[0], p[1], p[2], p[3])
 	var found := []
 	for key in faces:
 		var list: Array = faces[key]
@@ -45,6 +55,12 @@ func _ready() -> void:
 				var o := a.intersection(c)
 				if o.get_area() < MIN_AREA:
 					continue
+				var ma: MeshInstance3D = list[i][1]
+				var mc: MeshInstance3D = list[j][1]
+				if diff_only and _mat(ma) == _mat(mc) and ma.layers == mc.layers:
+					continue
+				if near.w > 0.0 and ma.global_position.distance_to(Vector3(near.x, near.y, near.z)) > near.w:
+					continue
 				found.append([o.get_area(), key, list[i][1], list[j][1], o])
 	found.sort_custom(func(x, y): return x[0] > y[0])
 	for f in found.slice(0, 400):
@@ -54,6 +70,10 @@ func _ready() -> void:
 		print("ZFIGHT %.3fm2 axis=%s  %s  <->  %s  at %s" % [f[0], "xyz"[axis], _desc(a), _desc(c), str((a.global_position).snapped(Vector3.ONE * 0.01))])
 	print("ZFIGHT AUDIT boxes=%d pairs=%d" % [boxes, found.size()])
 	get_tree().quit(0 if found.is_empty() else 1)
+
+
+func _mat(mi: MeshInstance3D) -> Material:
+	return mi.material_override if mi.material_override else mi.get_active_material(0)
 
 
 func _desc(mi: MeshInstance3D) -> String:

@@ -1,9 +1,10 @@
 class_name GuideView
 extends Control
-## The guidelines, open ([Tab] once you have them — user, with a picture of an open case file: "지침서는 이런 서류
-## 연 디자인으로 했으면 좋겠네"): a worn kraft folder lying open on the dark, the tab of its back cover showing with
-## a typed label; on the left a staff record (the name written in by hand, no photo) over a blank patrol log, a sheet
-## under them peeking out; on the right the guidelines typed on a sheet held by a bulldog clip, signed with the
+## The guidelines' file, open ([Tab] once the manager has handed it to you — user, with a picture of an open case
+## file: "지침서는 이런 서류 연 디자인으로 했으면 좋겠네"): a worn kraft folder lying open on the dark, the tab of its
+## back cover showing with a typed label; on the left a staff record (the name written in by hand, no photo) over a
+## blank patrol log, a sheet under them peeking out; on the right — once you have taken the guidelines from the records
+## room (Game item "guide"; empty before) — the guidelines typed on a sheet held by a bulldog clip, signed with the
 ## team's red seal; two black-and-white prints of the building (a corridor, the records room — in-game shots,
 ## assets/ui/guide_photo_*.png) paper-clipped over its edge. All drawn here — shaders for the card
 ## (ui_kraft), the paper (ui_paper) and the prints (ui_photo) — in a fixed design space SIZE that GameUI scales
@@ -38,9 +39,22 @@ const LOG_HEADS := ["시각", "구역", "조명", "설비", "확인"]
 const LOG_HOURS := ["22:00", "23:00", "00:00", "01:00", "02:00", "03:00", "04:00", "05:00"]
 const RULE_SIZE := 19
 
+const PHOTOS_PER_SHEET := 4
+const MATERIALS_PER_SHEET := 2
+const PAGE_BAR := Rect2(560, 958, 580, 40)     # under the folder: ◀  the page's name · n / N  ▶
+
+signal turned(page: int)
+
+## The spread showing: 0 the guidelines, then the photo log (the camera's shots, PHOTOS_PER_SHEET a sheet), then the
+## other material collected (Game.materials) — turned with turn() (user, 2026-12-01: "서류 열고 옆으로 넘길 수 있게
+## 해줘. 거기에 사진 수집이나 추가 자료 수집해놓고 넘겨서 볼 수 있게"). Kept while the file is shut.
+var page := 0
 var _rules: Array[RichTextLabel] = []
 var _body: VBoxContainer
 var _room := 0.0
+var _pages: Control                 # the spread's sheets and prints (the folder stays under them)
+var _bar: Control
+var _turning: Tween
 
 
 func _init() -> void:
@@ -62,16 +76,126 @@ func build() -> void:
 	kraft.material = _mat("res://shaders/ui_kraft.gdshader", {"px": FOLDER.size, "fold": FOLD, "tab": TAB})
 	add_child(kraft)
 	_tab_label()
-	_sheet(Vector2(100, 112), Vector2(634, 812), 1.7, 3.0, 0.0)            # a sheet under the record, peeking out
-	var left := _sheet(Vector2(74, 90), Vector2(654, 834), -0.9, 1.0, 0.0)
-	_staff_record(left)
-	var right := _sheet(Vector2(806, 82), Vector2(664, 852), 0.6, 2.0, 0.34)
-	_guidelines(right)
-	_bulldog(right)
-	_photo("res://assets/ui/guide_photo_corridor.png", Vector2(1530, 466), 7.0, 5.0)
-	_photo("res://assets/ui/guide_photo_archive.png", Vector2(1524, 684), -4.5, 9.0)
+	_pages = Control.new()
+	_pages.size = SIZE
+	_pages.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pages)
+	_page_bar()
+	page = clampi(page, 0, page_count() - 1)
+	_build_page()
 	queue_redraw()
-	_fit_rules()
+
+
+## Every spread there is now: the guidelines, the photo log (one at least), the other material (one at least).
+func page_count() -> int:
+	return 1 + photo_spreads() + material_spreads()
+
+
+static func photo_spreads() -> int:
+	return maxi(1, ceili(Game.photos.size() / float(PHOTOS_PER_SHEET * 2)))
+
+
+static func material_spreads() -> int:
+	return maxi(1, ceili(Game.materials.size() / float(MATERIALS_PER_SHEET * 2)))
+
+
+## What spread `i` is: "guide", "photos" or "materials".
+func page_kind(i := -1) -> String:
+	if i < 0:
+		i = page
+	if i == 0:
+		return "guide"
+	return "photos" if i <= photo_spreads() else "materials"
+
+
+## Turns `dir` spreads (−1 back, +1 on): the sheets slide off, the next ones on, a page sound. false at either end.
+func turn(dir: int) -> bool:
+	var to := clampi(page + dir, 0, page_count() - 1)
+	if to == page:
+		return false
+	page = to
+	Snd.play("page_flip", -5.0, randf_range(0.95, 1.08))
+	if _turning:
+		_turning.kill()
+	var off := Vector2(-70.0 * dir, 0)
+	_turning = create_tween()
+	_turning.tween_property(_pages, "position", off, 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_turning.parallel().tween_property(_pages, "modulate:a", 0.0, 0.1)
+	_turning.tween_callback(func():
+		_build_page()
+		_pages.position = -off)
+	_turning.tween_property(_pages, "position", Vector2.ZERO, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_turning.parallel().tween_property(_pages, "modulate:a", 1.0, 0.14)
+	_bar.queue_redraw()
+	turned.emit(page)
+	return true
+
+
+func _build_page() -> void:
+	for c in _pages.get_children():
+		_pages.remove_child(c)
+		c.queue_free()
+	_rules.clear()
+	_body = null
+	match page_kind():
+		"guide":
+			_sheet(Vector2(100, 112), Vector2(634, 812), 1.7, 3.0, 0.0)            # a sheet under the record, peeking out
+			var left := _sheet(Vector2(74, 90), Vector2(654, 834), -0.9, 1.0, 0.0)
+			_staff_record(left)
+			# the guidelines' sheet (and the prints clipped to it) only once you have taken them from the records room:
+			# the manager hands you the file first, its right side empty till then (Game item "guide")
+			if Game.has_item("guide"):
+				var right := _sheet(Vector2(806, 82), Vector2(664, 852), 0.6, 2.0, 0.34)
+				_guidelines(right)
+				_bulldog(right)
+				_photo("res://assets/ui/guide_photo_corridor.png", Vector2(1530, 466), 7.0, 5.0)
+				_photo("res://assets/ui/guide_photo_archive.png", Vector2(1524, 684), -4.5, 9.0)
+				_fit_rules()
+		"photos":
+			var k := page - 1
+			var left := _sheet(Vector2(78, 92), Vector2(654, 834), -0.6, 11.0 + k, 0.0)
+			var right := _sheet(Vector2(808, 86), Vector2(664, 852), 0.5, 12.0 + k, 0.0)
+			_photo_sheet(left, k * 2, true)
+			_photo_sheet(right, k * 2 + 1, false)
+		"materials":
+			var k := page - 1 - photo_spreads()
+			var left := _sheet(Vector2(78, 92), Vector2(654, 834), -0.5, 21.0 + k, 0.0)
+			var right := _sheet(Vector2(808, 86), Vector2(664, 852), 0.7, 22.0 + k, 0.0)
+			_material_sheet(left, k * 2, true)
+			_material_sheet(right, k * 2 + 1, false)
+
+
+## The page bar under the folder: an arrow each side (click to turn) and the spread's name with its number.
+func _page_bar() -> void:
+	_bar = Control.new()
+	_bar.position = PAGE_BAR.position
+	_bar.size = PAGE_BAR.size
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bar)
+	_bar.draw.connect(func():
+		var w := _bar.size.x
+		var mid := _bar.size.y * 0.5
+		var names := {"guide": "지침", "photos": "사진 기록", "materials": "추가 자료"}
+		var s := "%s  ·  %d / %d" % [UiKit.t(names[page_kind()]), page + 1, page_count()]
+		_text(_bar, UiKit.font("sans", 700), Vector2(w * 0.5, mid + 7), s, 20, Color(0.86, 0.84, 0.78), w - 140.0,
+			HORIZONTAL_ALIGNMENT_CENTER)
+		for side: float in [-1.0, 1.0]:
+			var on := page > 0 if side < 0.0 else page < page_count() - 1
+			var cx := w * 0.5 + side * (w * 0.5 - 24.0)
+			var tip := Vector2(cx + side * 10.0, mid)
+			var col := Color(0.86, 0.84, 0.78, 0.95 if on else 0.22)
+			_bar.draw_colored_polygon(PackedVector2Array([tip, Vector2(cx - side * 8.0, mid - 12.0), Vector2(cx - side * 8.0, mid + 12.0)]), col))
+	for side: float in [-1.0, 1.0]:
+		var hit := Control.new()
+		hit.size = Vector2(64, PAGE_BAR.size.y + 16)
+		hit.position = Vector2(0.0 if side < 0.0 else PAGE_BAR.size.x - 64.0, -8)
+		hit.mouse_filter = Control.MOUSE_FILTER_STOP
+		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hit.gui_input.connect(func(e: InputEvent):
+			if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				turn(int(side))
+				hit.accept_event())
+		_bar.add_child(hit)
 
 
 func _draw() -> void:
@@ -87,7 +211,7 @@ func _sheet(pos: Vector2, sz: Vector2, deg: float, seed: float, crease: float) -
 	s.pivot_offset = sz * 0.5
 	s.rotation = deg_to_rad(deg)
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(s)
+	_pages.add_child(s)
 	s.draw.connect(func(): _shadow(s, Rect2(Vector2.ZERO, sz), Vector2(4, 7), 8, 0.05, 1.6))
 	var paper := ColorRect.new()
 	paper.size = sz
@@ -251,6 +375,158 @@ func _guidelines(sheet: Control) -> void:
 	sheet.add_child(seal)
 
 
+## A photo-log sheet (sheet `n` of the log): its head, a 2 x 2 grid of slots — each a print of one of the camera's
+## shots (Game.photos, in the order taken) taped in with its number typed under it, or an empty dashed 사진 첨부 box.
+func _photo_sheet(sheet: Control, n: int, first: bool) -> void:
+	var x0 := 48.0
+	var x1 := sheet.size.x - 48.0
+	var top := 176.0
+	var gap := 28.0
+	var cw := (x1 - x0 - gap) * 0.5
+	var pic := Vector2(cw, roundf(cw * 0.72))
+	var ch := pic.y + 52.0
+	var f := Control.new()
+	f.size = sheet.size
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(f)
+	f.draw.connect(func():
+		_sheet_head(f, "현장 사진 기록", "PHOTO LOG", "FM-N-004", n + 1)
+		if first:
+			_text(f, UiKit.font("sans", 400), Vector2(x0, 158), UiKit.t("이상현상을 발견하면 촬영하여 이 파일에 첨부할 것."), 15,
+				INK_2, x1 - x0)
+		for k in PHOTOS_PER_SHEET:
+			var i := n * PHOTOS_PER_SHEET + k
+			var cell := Rect2(x0 + (k % 2) * (cw + gap), top + 14.0 + (k / 2) * (ch + gap), cw, pic.y)
+			_text(f, UiKit.font("mono", 400), Vector2(cell.position.x, cell.end.y + 34), "No. %02d" % (i + 1), 15,
+				INK_2 if i < Game.photos.size() else Color(INK_2, 0.45))
+			if i < Game.photos.size():
+				continue
+			_dashed(f, cell, Color(INK_2, 0.55))
+			_text(f, UiKit.font("sans", 400), cell.get_center() + Vector2(0, 6), UiKit.t("사진 첨부"), 17, Color(INK_2, 0.6),
+				cw - 20.0, HORIZONTAL_ALIGNMENT_CENTER))
+	for k in PHOTOS_PER_SHEET:
+		var i := n * PHOTOS_PER_SHEET + k
+		if i >= Game.photos.size():
+			break
+		_print(sheet, Game.photos[i], Vector2(x0 + (k % 2) * (cw + gap), top + 14.0 + (k / 2) * (ch + gap)), pic, i)
+
+
+## One of the camera's shots as a print in a thin white border, a little askew, two strips of tape over its top.
+func _print(sheet: Control, img: Image, pos: Vector2, sz: Vector2, i: int) -> void:
+	var p := Control.new()
+	p.position = pos
+	p.size = sz
+	p.pivot_offset = sz * 0.5
+	p.rotation = deg_to_rad(float((i * 37) % 7 - 3) * 0.55)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(p)
+	p.draw.connect(func():
+		_shadow(p, Rect2(Vector2.ZERO, sz), Vector2(3, 5), 7, 0.05, 1.4)
+		p.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.9, 0.89, 0.85)))
+	var t := TextureRect.new()
+	t.texture = ImageTexture.create_from_image(img)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.position = Vector2(8, 8)
+	t.size = sz - Vector2(16, 16)
+	t.clip_contents = true
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(t)
+	var tape := Control.new()
+	tape.size = sz
+	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(tape)
+	tape.draw.connect(func():
+		for side: float in [0.0, 1.0]:
+			tape.draw_set_transform(Vector2(lerpf(18.0, sz.x - 18.0, side), 4.0), deg_to_rad(-38.0 if side < 0.5 else 38.0))
+			tape.draw_rect(Rect2(-36, -11, 72, 22), Color(0.92, 0.89, 0.78, 0.62))
+		tape.draw_set_transform(Vector2.ZERO))
+
+
+## A sheet of the other material collected (sheet `n`): its head and up to MATERIALS_PER_SHEET entries, each its title
+## and its text typed in a box; nothing yet — a note saying so, then ruled lines.
+func _material_sheet(sheet: Control, n: int, first: bool) -> void:
+	var x0 := 48.0
+	var x1 := sheet.size.x - 48.0
+	var items := Game.materials.slice(n * MATERIALS_PER_SHEET, (n + 1) * MATERIALS_PER_SHEET)
+	var f := Control.new()
+	f.size = sheet.size
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(f)
+	var empty := items.is_empty()
+	f.draw.connect(func():
+		_sheet_head(f, "추가 수집 자료", "COLLECTED MATERIAL", "FM-N-005", n + 1)
+		if first:
+			_text(f, UiKit.font("sans", 400), Vector2(x0, 158), UiKit.t("근무 중 확보한 문서와 메모는 이 파일에 함께 철해 둘 것."), 15,
+				INK_2, x1 - x0)
+		var y0 := 200.0
+		if empty:
+			if first and Game.materials.is_empty():
+				_text(f, UiKit.font("sans", 700), Vector2(sheet.size.x * 0.5, 300), UiKit.t("수집된 자료 없음"), 22,
+					Color(INK_2, 0.8), x1 - x0, HORIZONTAL_ALIGNMENT_CENTER)
+				y0 = 360.0
+			var y := y0
+			while y < sheet.size.y - 60.0:
+				f.draw_line(Vector2(x0, y), Vector2(x1, y), Color(LINE, 0.35), 1.0)
+				y += 36.0)
+	if empty:
+		return
+	var v := VBoxContainer.new()
+	v.position = Vector2(x0, 186)
+	v.size = Vector2(x1 - x0, sheet.size.y - 186 - 60)
+	v.add_theme_constant_override("separation", 22)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_child(v)
+	for m: Dictionary in items:
+		var box := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = FILL
+		sb.border_color = LINE
+		sb.set_border_width_all(1)
+		sb.set_content_margin_all(16)
+		box.add_theme_stylebox_override("panel", sb)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(box)
+		var inner := VBoxContainer.new()
+		inner.add_theme_constant_override("separation", 8)
+		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(inner)
+		var title := UiKit.label(String(m.title), 20, INK, "sans", 700)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		inner.add_child(title)
+		var body := UiKit.rich(UiKit.t(String(m.body)), 17, INK)
+		body.add_theme_constant_override("line_separation", 5)
+		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(body)
+
+
+## A sheet's head: the team, the form number, a rule, the title and (in Korean) its English, the sheet's number.
+func _sheet_head(c: Control, title: String, en: String, code: String, no: int) -> void:
+	var x0 := 48.0
+	var x1 := c.size.x - 48.0
+	_text(c, UiKit.font("sans", 400), Vector2(x0, 58), UiKit.t(ORG), 16, INK_2, 380.0)
+	_text(c, UiKit.font("mono", 400), Vector2(x1, 58), code, 16, INK_2, -1.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	c.draw_line(Vector2(x0, 70), Vector2(x1, 70), LINE, 1.5)
+	_text(c, UiKit.font("sans", 700), Vector2(x0, 114), UiKit.t(title), 30, INK, x1 - x0 - 90.0)
+	_text(c, UiKit.font("mono", 400), Vector2(x1, 114), "p.%d" % no, 16, INK_2, -1.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	if not _english():
+		_text(c, UiKit.font("display", 700), Vector2(x0, 138), en, 14, INK_2)
+
+
+## A dashed outline of `r`.
+static func _dashed(c: CanvasItem, r: Rect2, col: Color, dash := 9.0, gap := 6.0) -> void:
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
+	for k in 4:
+		var a: Vector2 = corners[k]
+		var b: Vector2 = corners[k + 1]
+		var ln := a.distance_to(b)
+		var dir := (b - a) / ln
+		var s := 0.0
+		while s < ln:
+			c.draw_line(a + dir * s, a + dir * minf(s + dash, ln), col, 1.4)
+			s += dash + gap
+
+
 ## A bulldog clip on the sheet's top edge (its jaw over the paper, the handles up off it).
 func _bulldog(sheet: Control) -> void:
 	var t: Texture2D = UiArt.tex("clip_bulldog")
@@ -279,7 +555,7 @@ func _photo(path: String, centre: Vector2, deg: float, seed: float) -> void:
 	p.pivot_offset = sz * 0.5
 	p.rotation = deg_to_rad(deg)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(p)
+	_pages.add_child(p)
 	p.draw.connect(func():
 		_shadow(p, Rect2(Vector2.ZERO, sz), Vector2(6, 9), 10, 0.055, 1.8)
 		p.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.86, 0.85, 0.8)))

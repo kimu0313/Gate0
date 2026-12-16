@@ -22,6 +22,7 @@ var crossing := false
 var locked := false
 var locked_prompt := "문 열기"
 var on_locked: Callable             # what a press does while it is locked
+var kept: Callable                  # -> bool: someone else stands in the doorway (Wake's zombie): it does not shut on them
 var _in_view: PortalView            # from the corridor: the office through its west door
 var _out_view: PortalView           # from the office: the corridor through the same door
 var _close_t := 0.0
@@ -97,7 +98,7 @@ func _press() -> void:
 
 
 func set_open(open: bool) -> void:
-	if not open and in_doorway():
+	if not open and (in_doorway() or _kept()):
 		return
 	is_open = open
 	var t := d.terminal
@@ -137,6 +138,10 @@ func in_doorway() -> bool:
 	return false
 
 
+func _kept() -> bool:
+	return kept.is_valid() and bool(kept.call())
+
+
 ## Through the door: the same spot, heading and pace on the other side.
 func _cross(to: int) -> void:
 	crossing = true
@@ -156,7 +161,7 @@ func _process(delta: float) -> void:
 	if is_open and _close_t > 0.0:
 		_close_t -= delta
 		if _close_t <= 0.0:
-			if in_doorway():
+			if in_doorway() or _kept():
 				_close_t = 0.5
 			else:
 				set_open(false)

@@ -5675,8 +5675,8 @@ msgstr "Lockers A-01 – D-12 (48)   in use 31 · empty 17\n\n> QUERY : 0SH 0002
 msgid "근무 일지 — 수하물 보관실 (야간)"
 msgstr "Duty log — Baggage storage (night)"
 
-msgid "11/01\n2번 라인에 또 미등록 짐. 태그 번호를 조회하면 그 실종 기록만 나온다.\n그날 밤 사라진 비행기. 그 비행기의 짐이다.\n\n11/02\n보관실에 C-13이 생겼다. C열 끝에. 장부에도 없는 칸이다.\n안에서 두드리는 소리가 난다. 열지 않았다.\n\n11/03\n짐 더미가 자리를 옮긴다. 보고 있으면 움직이지 않는다.\n사진을 찍어 뒀다. 찍을 때마다 가까워진다.\n눈을 떼지 마라. 등을 보이지 마라.\n\n11/03 (늦게)\nC-13은 열지 말 것.\n열어야 한다면 — 비행기가 사라진 그 시각. 네 자리.\n출입 카드는 그 안에 넣어 두었다. 통로로 나가는 건 그것뿐이다."
-msgstr "11/01\nAnother unregistered bag on line 2. Look up its tag and only that missing-flight record comes up.\nThe plane that vanished that night. It's that plane's bag.\n\n11/02\nA C-13 has turned up in the storage room. At the end of row C. A locker that isn't in the ledger.\nSomething knocks inside it. I didn't open it.\n\n11/03\nThe heap of bags moves. While I watch it, it doesn't.\nI took photos. Every time I take one, it's closer.\nDon't take your eyes off it. Don't turn your back on it.\n\n11/03 (late)\nDon't open C-13.\nIf you have to — the time the plane vanished. Four digits.\nI left the staff card inside. It's the only way out to the passage."
+msgid "11/01\n2번 라인에 또 미등록 짐. 태그 번호를 조회하면 그 실종 기록만 나온다.\n그날 밤 사라진 비행기. 그 비행기의 짐이다.\n\n11/02\n보관실 바닥에 검은 얼룩. 닦아도 다음 날이면 또 번져 있다.\n짐 더미 쪽에서 무언가 끌리는 소리.\n\n11/03\n짐 더미가 자리를 옮긴다. 보고 있으면 움직이지 않는다.\n사진을 찍어 뒀다. 찍을 때마다 가까워진다.\n\n11/03 (늦게)\n누가 들어오면 그게 일어난다.\n마지막 얼룩을 닦으면 이쪽으로 온다.\n눈을 떼지 마라. 등을 보이지 마라.\n문을 닫아도 따라 나온다."
+msgstr "11/01\nAnother unregistered bag on line 2. Look up its tag and only that missing-flight record comes up.\nThe plane that vanished that night. It's that plane's bag.\n\n11/02\nBlack stains on the storage room floor. I wipe them up and the next day they have spread again.\nSomething dragging, over by the heap of bags.\n\n11/03\nThe heap of bags moves. While I watch it, it doesn't.\nI took photos. It is closer in every one.\n\n11/03 (late)\nWhen someone comes in, it gets up.\nWipe up the last stain and it comes this way.\nDon't take your eyes off it. Don't turn your back.\nShut the door and it still comes out after you."
 
 msgid "전원이 안 들어와 있다. 관제실에서 확인해 봐야겠다."
 msgstr "There's no power. I should check in the control room."
@@ -5908,6 +5908,12 @@ msgstr "Take the [b]stairs[/b] down to B1"
 msgid "무전 응답"
 msgstr "Reply"
 
+msgid "고르기"
+msgstr "Choose"
+
+msgid "대답하기"
+msgstr "Answer"
+
 msgid "자세히 보기"
 msgstr "Look closer"
 
@@ -5928,3 +5934,15 @@ msgstr "Pull"
 
 msgid "그만두기"
 msgstr "Leave it"
+
+msgid "물 틀기"
+msgstr "Turn on the tap"
+
+msgid "물 잠그기"
+msgstr "Turn off the tap"
+
+msgid "……사람이 아니다."
+msgstr "That is not a person."
+
+msgid "……밖으로 나왔다."
+msgstr "……It's out."

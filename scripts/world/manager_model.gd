@@ -56,6 +56,31 @@ const PLAYER := {
 	],
 }
 
+## What hunts you on 4F after the breakdown (Zombie): the user's zombie (2026-12-15, "zombie humanoid 3d model.zip"), made by the same tool as
+## `zombie`; it stands with its head fallen forward to its left, its arms out from its sides.
+const ZOMBIE := {
+	"mesh": "res://assets/models/npc/zombie_mesh.res",
+	"tex": "res://assets/models/npc/zombie_%s.jpg",
+	"grip": Vector3(0, -0.3, -0.02),
+	"bones": [
+		["hips", -1, Vector3(0.005, 0.94, 0.035), Vector3(0.005, 0.85, 0.03), 0.16],
+		["spine", 0, Vector3(0.005, 1.0, 0.035), Vector3(0.0, 1.19, 0.04), 0.15],
+		["head", 13, Vector3(-0.015, 1.45, 0.03), Vector3(-0.1, 1.66, -0.02), 0.1],
+		["arm_l", 13, Vector3(-0.19, 1.365, 0.05), Vector3(-0.36, 1.13, 0.022), 0.05],
+		["fore_l", 3, Vector3(-0.36, 1.13, 0.022), Vector3(-0.545, 0.82, -0.045), 0.045],
+		["arm_r", 13, Vector3(0.195, 1.365, 0.05), Vector3(0.357, 1.13, 0.022), 0.05],
+		["fore_r", 5, Vector3(0.357, 1.13, 0.022), Vector3(0.543, 0.82, -0.05), 0.045],
+		["thigh_l", 0, Vector3(-0.1, 0.84, 0.015), Vector3(-0.142, 0.47, 0.003), 0.085],
+		["shin_l", 7, Vector3(-0.142, 0.47, 0.003), Vector3(-0.195, 0.15, 0.013), 0.07],
+		["thigh_r", 0, Vector3(0.11, 0.84, 0.01), Vector3(0.164, 0.47, -0.003), 0.085],
+		["shin_r", 9, Vector3(0.164, 0.47, -0.003), Vector3(0.21, 0.15, 0.0), 0.07],
+		# (more than the others have: it is seen walking, so it has ankles, and a back that bends in two places)
+		["foot_l", 8, Vector3(-0.195, 0.115, 0.015), Vector3(-0.21, 0.045, -0.15), 0.05],
+		["foot_r", 10, Vector3(0.211, 0.115, 0.0), Vector3(0.222, 0.045, -0.16), 0.05],
+		["chest", 1, Vector3(0.0, 1.19, 0.04), Vector3(0.0, 1.38, 0.045), 0.15],
+	],
+}
+
 var skeleton: Skeleton3D
 var mesh: MeshInstance3D
 ## Local rotations relative to neutral (identity = standing, arms down), by bone name; set them, then apply().
@@ -68,8 +93,10 @@ var root_offset := Vector3.ZERO
 var _bind: Array[Transform3D] = []      # each bone's bind transform, skeleton space
 var _neutral_off: Array[Vector3] = []   # each bone's joint from its parent's, in the parent's neutral frame
 var _global: Array[Transform3D] = []    # the posed bones (skeleton space), after apply()
+var _order: Array[int] = []             # the bones, every parent before its children
 ## Which model (create's `spec`): the manager's by default; the player's body (PlayerBody) passes its own. Every
-## model has the same eleven bones in the same order (bone_index), each its own joints (`bones`, BONES’ layout) and grip (`grip_at`).
+## model has the same eleven bones in the same order (bone_index), each its own joints (`bones`, BONES’ layout) and grip
+## (`grip_at`); a model may have more after them (ZOMBIE: feet, a chest), so a bone's parent can stand later in the list.
 var bones: Array = BONES
 var grip_at := GRIP
 var mesh_path := MESH
@@ -121,9 +148,15 @@ func _build() -> void:
 	skeleton.name = "Skeleton3D"
 	add_child(skeleton)
 	for i in bones.size():
-		var b: Array = bones[i]
-		skeleton.add_bone(b[0])
+		skeleton.add_bone(bones[i][0])
 		_bind.append(bind_xform(i))
+	# (parents first)
+	while _order.size() < bones.size():
+		for i in bones.size():
+			if not _order.has(i) and (int(bones[i][1]) < 0 or _order.has(int(bones[i][1]))):
+				_order.append(i)
+	for i in bones.size():
+		var b: Array = bones[i]
 		var p: int = b[1]
 		if p >= 0:
 			skeleton.set_bone_parent(i, p)
@@ -172,7 +205,7 @@ static func material_for(pattern: String) -> StandardMaterial3D:
 
 ## Poses the skeleton from rot / scl / root_offset.
 func apply() -> void:
-	for i in bones.size():
+	for i in _order:
 		var b: Array = bones[i]
 		var r: Basis = rot.get(b[0], Basis())
 		if scl.has(b[0]):
@@ -195,7 +228,49 @@ func apply() -> void:
 
 ## Bone `n`'s posed transform in this node's space (after apply()).
 func bone_global(n: String) -> Transform3D:
-	return _global[bone_index(n)]
+	return _global[index_of(n)]
+
+
+## Bone `n` in this model's own list (bone_index knows only the eleven every model has).
+func index_of(n: String) -> int:
+	for i in bones.size():
+		if bones[i][0] == n:
+			return i
+	return -1
+
+
+## The leg on `side` (-1 left, 1 right) with its ankle at `ankle` (this node's space), the knee toward `pole`, the foot
+## turned `foot` (this node's space; identity = flat, as it was bound): sets rot for the thigh, the shin and the foot. The
+## hips must be posed (apply() first, then this for both legs, then apply() again). Only for a model with feet.
+func leg(side: int, ankle: Vector3, pole: Vector3, foot: Basis) -> void:
+	var s := "_l" if side < 0 else "_r"
+	var it := index_of("thigh" + s)
+	var hips: Transform3D = _global[int(bones[it][1])]
+	var hip := hips.origin + hips.basis * _neutral_off[it]
+	var u0 := _neutral_off[index_of("shin" + s)]
+	var f0 := _neutral_off[index_of("foot" + s)]
+	var l1 := u0.length()
+	var l2 := f0.length()
+	var to := ankle - hip
+	var d := clampf(to.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.999)
+	var dir := to.normalized()
+	var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h := sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var out := (pole - dir * pole.dot(dir)).normalized()
+	var knee := hip + dir * a + out * h
+	var hinge := dir.cross(out).normalized()
+	var tg := _leg_frame((knee - hip).normalized(), hinge) * _leg_frame(u0.normalized(), Vector3.RIGHT).inverse()
+	var sg := _leg_frame((hip + dir * d - knee).normalized(), hinge) * _leg_frame(f0.normalized(), Vector3.RIGHT).inverse()
+	rot["thigh" + s] = (hips.basis.orthonormalized().inverse() * tg).orthonormalized()
+	rot["shin" + s] = (tg.inverse() * sg).orthonormalized()
+	rot["foot" + s] = (sg.inverse() * foot).orthonormalized()
+
+
+## The frame of a limb going `down`, bending about `hinge`.
+static func _leg_frame(down: Vector3, hinge: Vector3) -> Basis:
+	var y := -down
+	var x := (hinge - y * hinge.dot(y)).normalized()
+	return Basis(x, y, x.cross(y))
 
 
 ## Where the hand on `side` (-1 left, 1 right) grips, in this node's space (after apply()).

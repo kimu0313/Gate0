@@ -354,6 +354,14 @@ func change_scene(path: String) -> void:
 	get_tree().call_deferred("change_scene_to_file", path)
 
 
+## The mouse held for looking round; left alone in a bot run or a capture (someone else is using the machine).
+func grab_mouse() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a in ["--storytest", "--lift-test", "--level-shots", "--walk-shots", "--guide-shots"]:
+			return
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
 # --- save / load ------------------------------------------------------------------------
 ## A test run (--storytest) saves and loads here instead of the player's save file: it never touches theirs, and a
 ## save left by their own play (a later checkpoint) does not leak into the run when the bot presses 계속하기.

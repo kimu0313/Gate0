@@ -21,6 +21,8 @@ func _ready() -> void:
 	# the player's own body stands wherever the story left you: out of the free cameras' views. `--from-player`: each
 	# view is taken through the player's own eye instead (you stand there, looking that way), body and all
 	var from_player := args.has("--from-player")
+	if args.has("--torch") and player:             # (the flashlight on; with --from-player)
+		player.toggle_flashlight(1)
 	if args.has("--uniform"):                     # (in the duty uniform, as after the office’s locker)
 		Game.set_flag("uniform")
 	if player and player.has_node("Body") and not from_player:
@@ -34,7 +36,7 @@ func _ready() -> void:
 			level.lift.set_powered(true)
 			if args.has("--shut-lift"):                  # (the landing doors shut, for a look at them)
 				level.lift.shut()
-		# `--open-doors 자료실,전력실`: swing those corridor doors open first (rooms seen from their doorways)
+		# `--open-doors 청소도구함실,자료실`: swing those corridor doors open first (rooms seen from their doorways)
 		if args.find("--open-doors") >= 0 and args.find("--open-doors") + 1 < args.size() and level.service_hall:
 			for plate in args[args.find("--open-doors") + 1].split(","):
 				var d: Dictionary = level.service_hall.doors_by.get(plate, {})

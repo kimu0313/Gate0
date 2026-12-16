@@ -982,7 +982,15 @@ func _local(i: int) -> Vector3:
 
 
 func is_inside(i: int) -> bool:
-	var q := _local(i)
+	return _in_car(_local(i))
+
+
+## A point (global) inside car `i`.
+func holds(i: int, p: Vector3) -> bool:
+	return _in_car((cars[i].root as Node3D).global_transform.affine_inverse() * p)
+
+
+func _in_car(q: Vector3) -> bool:
 	return absf(q.x) < CAR_W * 0.5 and q.z < -0.3 and q.z > -FRONT - CAR_D - 0.1 and q.y > -0.5 and q.y < CAR_H
 
 

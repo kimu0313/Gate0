@@ -62,6 +62,34 @@ static func build(parent: Node3D, foot: Vector3, top_y: float, yaw := 0.0, up :=
 	return pivot
 
 
+## A stone divider down between two units set apart (`foot` its middle, the same foot line / top / yaw as theirs),
+## `half` wide each way, flush with their decks, a black stud on it every 1.5 m; solid at both ends.
+static func divider(parent: Node3D, foot: Vector3, top_y: float, yaw: float, half: float, mat: Material, stud: Material) -> void:
+	var pivot := Node3D.new()
+	pivot.name = "EscalatorDivider"
+	parent.add_child(pivot)
+	pivot.position = foot
+	pivot.rotation.y = yaw
+	var e := Escalator.new()
+	e._path(0.0, top_y)
+	var s_end: float = e._st[e._st.size() - 1][0]
+	var b0 := LAND_BOTTOM - 1.1 - NEWEL - 0.02
+	var b1 := s_end - (LAND_TOP - 0.95) + NEWEL + 0.02
+	var y := DECK - 0.004
+	e._add(pivot, e._sweep([Vector2(TRUSS, -half), Vector2(y, -half), Vector2(y, half), Vector2(TRUSS, half)], [mat, mat, mat, mat], b0, b1, true))
+	var s := b0 + 1.0
+	while s < b1 - 0.4:
+		var A: Array = e._at(s)
+		var t: Vector2 = A[2]
+		var p: Vector2 = (A[1] as Vector2) + Vector2(-t.y, t.x) * (y + 0.06)
+		Geo.box(pivot, Vector3(p.x, p.y, 0), Vector3(0.14, 0.12, 0.14), stud, false).rotation.z = t.angle()
+		s += 1.5
+	for end: float in [b0, b1]:
+		var q: Vector2 = e._at(end)[1]
+		var dir := 1.0 if end == b0 else -1.0
+		Geo.blocker(pivot, Vector3(q.x + dir * 0.7, q.y + 0.6, 0), Vector3(1.4, 1.3, half * 2.0))
+
+
 func _make(parent: Node3D, foot: Vector3, top_y: float, up: bool, belt_side: float) -> void:
 	var zc := foot.z
 	var foot_x := foot.x
@@ -404,6 +432,7 @@ func _steps(root: Node3D, s0: float, s1: float) -> void:
 	var tread_mat := StandardMaterial3D.new()
 	tread_mat.albedo_texture = groove
 	tread_mat.vertex_color_use_as_albedo = true
+	tread_mat.albedo_color = mats.get("tread", Color.WHITE)      # (a builder may darken them)
 	tread_mat.metallic = 0.55
 	tread_mat.roughness = 0.42
 	tread_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC

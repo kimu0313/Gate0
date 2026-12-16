@@ -86,6 +86,12 @@ const SKETCH_SHOTS := [
 	["maze_b", Vector3(-183.9, -318.4, -19.4), 90.0, Vector2(0.5, 0.52), 72.0],      # down B, the branch west off W
 	["maze_b2", Vector3(-191.6 - ServiceHall.HG, -318.4, -19.6), 180.0, Vector2(0.5, 0.52), 72.0],   # down B2 to its dead end
 	["maze_door", Vector3(-171.6, -318.45, -16.0), -90.0, Vector2(0.5, 0.52), 64.0],      # a corridor door close up (E's 회의실)
+	["closet_ref", Vector3(-197.4 + JanitorCloset.SHIFT, -318.38, -11.5), 90.0, Vector2(0.5, 0.5), 70.0, -20.0],   # the user's cleaning-closet photo: from the corridor through its open door (square, --open-doors 청소도구함실)
+	["closet_in", Vector3(-198.35 + JanitorCloset.SHIFT, -318.45, -11.5), 90.0, Vector2(0.5, 0.5), 84.0, -8.0],     # the cleaning closet from just inside its door
+	["closet_side", Vector3(-198.5 + JanitorCloset.SHIFT, -318.45, -12.1), 35.0, Vector2(0.5, 0.5), 78.0, -10.0],   # the closet's right wall: shelving, planks, frame, scooter
+	["closet_cab", Vector3(-198.4 + JanitorCloset.SHIFT, -318.45, -11.7), 125.0, Vector2(0.5, 0.5), 74.0, -12.0],   # its back left: the speckled cabinet, the sack
+	["closet_sink", Vector3(-198.6 + JanitorCloset.SHIFT, -318.4, -12.6), 90.0, Vector2(0.5, 0.5), 72.0, -16.0],    # its stainless sink ([E] on the tap runs the water)
+	["closet_plate", Vector3(-195.4 + ServiceHall.GROW * 0.5, -318.4, -11.5), 90.0, Vector2(0.5, 0.5), 70.0, 8.0],    # the closet's door from across V, its name over it
 	["archive_door", Vector3(-171.15, -318.4, -16.5), 0.0, Vector2(0.5, 0.52), 66.0],      # E's end: the records room's door
 	["archive_ref", Vector3(-170.2, -318.45, -22.35), 0.0, Vector2(0.5, 0.5), 68.0, 3.0],     # the user's storage photo: in by the door, down the middle aisle to the far door
 	["archive_peek", Vector3(-171.1, -318.4, -21.0), -9.0, Vector2(0.5, 0.5), 66.0],     # from the doorway (--open-doors 자료실): the face at the back, behind the rack's end
@@ -159,11 +165,14 @@ const SKETCH_SHOTS := [
 	# B1, the baggage hall (BaggageHall: hall-local + ORIGIN (-160, -360, 120))
 	["bhs_ref", Vector3(-160.0, -358.35, 116.4), 0.0, Vector2(0.338, 0.468), 58.0],        # the user's BHS picture: from before the lift, up the aisle
 	["bhs_wide", Vector3(-160.0, -358.35, 116.4), 0.0, Vector2(0.5, 0.5), 76.0],           # the same spot, wider
-	["bhs_rust", Vector3(-154.3, -358.4, 119.4), 0.0, Vector2(0.5, 0.64), 62.0],          # the user's rusting-plant photo (2026-12-10): up the aisle, the stair tower left of centre
+	["bhs_rust", Vector3(-155.4, -358.4, 119.1), 0.0, Vector2(0.5, 0.64), 62.0],          # the user's rusting-plant photo (2026-12-10): from the stairs' door (BaggageHall.PHOTO_EYE)
 	# the airport's arrivals floors (ArrivalHall, at ORIGIN (160, -400, 0): its own coordinates + that)
+	["arr_photo", Vector3(157.3, -398.35, 8.7), -26.0, Vector2(0.5, 0.5), 64.0, 4.0],         # 1F as in the user's picture (2026-12-15): under the low west ceiling, past a column, the lobby's escalators and the lit 2F
+	["arr_2f_south", Vector3(165.6, -392.88, 8.0), 8.0, Vector2(0.5, 0.5), 66.0, -4.0],       # from the 2F's south gallery over the well: the escalators coming up, the far gallery (user's picture, 2026-12-15)
+	["arr_2f_west", Vector3(154.2, -392.88, 6.2), -38.0, Vector2(0.5, 0.5), 66.0, 0.0],       # from the 2F's west gallery along the balustrade: a column, the escalators, the lamps hanging in the well (its other picture)
 	["arr_lounge", Vector3(138.0, -393.2, 4.0), -125.0, Vector2(0.5, 0.5), 66.0, 0.0],        # the gate lounge (2F): seats, the glass wall, the airliner at its bridge in fog
-	["arr_board", Vector3(182.0, -398.4, 7.0), 92.0, Vector2(0.5, 0.5), 66.0, 6.0],          # the arrivals lobby from its east end: the board over customs' doors, the glass
-	["arr_board_near", Vector3(166.0, -398.4, 4.0), 90.0, Vector2(0.5, 0.5), 60.0, 18.0],     # the arrivals board (one row lit) and the clocks, close
+	["arr_board", Vector3(169.5, -398.4, 2.6), -92.0, Vector2(0.5, 0.5), 66.0, 6.0],          # the arrivals board (one row lit) and the clocks on the lobby's east wall under the 2F gallery
+	["arr_board_near", Vector3(178.6, -398.4, 3.0), -90.0, Vector2(0.5, 0.5), 60.0, 16.0],     # the arrivals board (one row lit) and the clocks, close
 	["arr_rail", Vector3(170.0, -392.9, -7.2), 180.0, Vector2(0.5, 0.5), 72.0, -22.0],       # from the 2F walkway's balustrade down into the lobby
 	["arr_gate_rail", Vector3(155.5, -392.9, 2.0), -90.0, Vector2(0.5, 0.5), 72.0, -15.0],   # from the gate lounge's balustrade across the lobby
 	["arr_apron", Vector3(154.0, -392.9, 10.5), 180.0, Vector2(0.5, 0.5), 70.0, -6.0],       # at the glass (2F): the airliner in fog, its red beacon
@@ -171,42 +180,59 @@ const SKETCH_SHOTS := [
 	["arr_esc", Vector3(156.0, -392.9, -10.0), 90.0, Vector2(0.5, 0.5), 72.0, -12.0],        # the escalators down to immigration
 	["arr_immi", Vector3(136.5, -398.4, -6.8), -95.0, Vector2(0.5, 0.5), 74.0],              # immigration from the escalators' foot: queue belts, booths
 	["arr_claim", Vector3(136.5, -398.4, 4.0), -90.0, Vector2(0.5, 0.5), 74.0],              # the baggage claim
-	["arr_customs", Vector3(148.0, -398.4, 4.0), -90.0, Vector2(0.5, 0.5), 74.0],            # customs and its jammed doors
-	["arr_exit", Vector3(162.5, -398.4, 4.0), 90.0, Vector2(0.5, 0.5), 72.0, 4.0],           # customs' doors from the lobby, the meeting rails
+	["arr_customs", Vector3(151.0, -398.4, 4.0), -90.0, Vector2(0.5, 0.5), 74.0],            # customs, open onto the lobby past its columns
+	["arr_exit", Vector3(161.0, -398.4, 3.0), 90.0, Vector2(0.5, 0.5), 72.0, 4.0],           # from the lobby into the low west hall: customs, immigration, the claim
 	["arr_info", Vector3(180.0, -398.4, 4.0), 58.0, Vector2(0.5, 0.5), 72.0],                # the information desk, the services under the walkway
 	["arr_lift1", Vector3(176.0, -398.4, -9.0), -90.0, Vector2(0.5, 0.5), 72.0],             # 1F, the lift and the stairs' door
 	["arr_lift2", Vector3(174.0, -392.9, -9.0), -90.0, Vector2(0.5, 0.5), 72.0],             # 2F, the lift and the stairs' door
-	["bhs_rust_wide", Vector3(-154.3, -358.4, 119.4), 0.0, Vector2(0.5, 0.6), 80.0],      # the same, wider
-	["bhs_photo", Vector3(-154.7, -358.3, 107.0), 0.0, Vector2(0.5, 0.5), 62.0, -3.0],    # up the aisle from past the stair tower
-	["bhs_photo_far", Vector3(-154.7, -358.3, 92.0), 0.0, Vector2(0.5, 0.5), 62.0, -3.0], # further along it, where the east lines climb
-	["bhs_deck", Vector3(-135.5, -355.15, 119.2), 50.0, Vector2(0.5, 0.52), 76.0, -14.0],   # from the near deck's far corner over the lines
-	["bhs_left", Vector3(-166.0, -358.35, 100.0), 75.0, Vector2(0.5, 0.5), 76.0],          # west across the problem bags and the cages
-	["bhs_back", Vector3(-160.0, -358.35, 75.0), 180.0, Vector2(0.5, 0.5), 76.0],           # from the far end back toward the lift
-	["bhs_up", Vector3(-160.0, -358.35, 105.0), 0.0, Vector2(0.5, 0.5), 80.0, 40.0],       # up at the ceiling: pipes, trays, fittings
-	["bhs_over", Vector3(-172.8, -352.8, 118.0), -42.0, Vector2(0.5, 0.5), 84.0, -24.0],     # high in the south-west corner: the four lines down the east half
-	["bhs_over2", Vector3(-146.8, -352.8, 74.6), 145.0, Vector2(0.5, 0.5), 84.0, -24.0],    # high in the north-east, over the far deck west of the booth, looking back
-	["bhs_cross", Vector3(-160.0, -358.35, 101.5), -90.0, Vector2(0.5, 0.5), 70.0, 4.0],    # east under the west lines where they run high (WEST_CROSS)
-	["bhs_lcs1", Vector3(-154.6, -358.35, 104.0), -90.0, Vector2(0.5, 0.5), 66.0, -8.0],   # LINE 1's station on the aisle's east edge
-	["bhs_lcs2", Vector3(-154.6, -358.35, 101.4), -90.0, Vector2(0.5, 0.5), 66.0, -8.0],   # LINE 2's
-	["bhs_lcs3", Vector3(-154.8, -358.35, 105.4), 90.0, Vector2(0.5, 0.5), 66.0, -8.0],    # LINE 3's on its west edge
-	["bhs_lcs4", Vector3(-154.8, -358.35, 102.8), 90.0, Vector2(0.5, 0.5), 66.0, -8.0],    # LINE 4's
-	["bhs_eds", Vector3(-154.2, -358.35, 114.0), -25.0, Vector2(0.5, 0.5), 70.0, 5.0],     # the screening machine: the rusting hopper over the east lines, its monitor over the aisle
-	["bhs_in", Vector3(-154.7, -358.35, 111.0), 180.0, Vector2(0.5, 0.5), 72.0, 4.0],      # the lines coming in low through the south wall
-	["bhs_out", Vector3(-154.7, -358.35, 78.3), 0.0, Vector2(0.5, 0.5), 70.0, 4.0],        # the lines going into the north wall high (airside)
-	["bhs_motors", Vector3(-156.0, -358.35, 98.0), 35.0, Vector2(0.5, 0.5), 66.0, 15.0],   # LINE 4's gearmotors where it runs high, under the left catwalk
-	["bhs_tower", Vector3(-153.8, -358.35, 113.0), 30.0, Vector2(0.5, 0.5), 74.0, 18.0],   # the stair tower and its long flight up to the right catwalk
-	["bhs_steam", Vector3(-154.0, -358.35, 108.5), 10.0, Vector2(0.5, 0.5), 70.0, 2.0],    # steam out of the drain behind the tower
-	["bhs_smoke", Vector3(-154.5, -358.4, 101.5), 0.0, Vector2(0.5, 0.5), 70.0, 4.0],      # smoke off the floor up the aisle (2026-12-11), the red light in it
+	["bhs_rust_wide", Vector3(-155.4, -358.4, 119.1), 0.0, Vector2(0.5, 0.6), 80.0],      # the same, wider
+	["bhs_photo", Vector3(-155.35, -358.3, 108.0), 0.0, Vector2(0.5, 0.5), 62.0, -3.0],   # up the aisle from the strip (2026-12-14: B1 re-laid round the control room)
+	["bhs_photo_far", Vector3(-155.35, -358.3, 100.0), 0.0, Vector2(0.5, 0.5), 62.0, -3.0], # further along it, the lines coming down to the screening machine
+	["bhs_lobby", Vector3(-157.0, -358.35, 117.0), 90.0, Vector2(0.5, 0.5), 74.0, 2.0],    # the lobby under the deck: the control room's glass and east door
+	["bhs_stair", Vector3(-156.0, -358.35, 118.5), -70.0, Vector2(0.5, 0.5), 74.0, 15.0],  # the lobby's stair up to the deck, the MCC room's wall
+	["bhs_mcc_door", Vector3(-154.0, -358.4, 111.2), -90.0, Vector2(0.5, 0.5), 72.0, 0.0], # the MCC room's door off the lobby
+	["bhs_mcc", Vector3(-149.0, -358.4, 113.5), -90.0, Vector2(0.5, 0.5), 74.0, -4.0],     # in the MCC room: the lineup, spare parts
+	["bhs_deck", Vector3(-151.4, -355.15, 109.8), 15.0, Vector2(0.5, 0.52), 76.0, -14.0],  # from the deck's north-east corner over the floor
+	["bhs_desk", Vector3(-155.0, -355.15, 112.3), 0.0, Vector2(0.5, 0.5), 66.0, -12.0],    # the line control desk on the deck, the floor beyond
+	["bhs_left", Vector3(-161.0, -358.35, 96.0), 75.0, Vector2(0.5, 0.5), 76.0],           # west across the problem bags
+	["bhs_problem", Vector3(-163.5, -358.35, 99.0), 48.0, Vector2(0.5, 0.5), 74.0, -6.0],  # the problem bags: rack, cages, tag desk
+	["bhs_back", Vector3(-155.35, -358.35, 89.5), 180.0, Vector2(0.5, 0.5), 76.0],         # from the far end back toward the lobby
+	["bhs_up", Vector3(-155.35, -358.35, 102.0), 0.0, Vector2(0.5, 0.5), 80.0, 40.0],      # up at the ceiling: pipes, trays, fittings
+	["bhs_gantry", Vector3(-163.6, -355.2, 111.0), 0.0, Vector2(0.5, 0.5), 70.0, -6.0],     # on the deck's north-west corner: the walk W1 north, the bridge N1 across
+	["bhs_n1", Vector3(-158.0, -355.2, 100.0), -90.0, Vector2(0.5, 0.5), 70.0, -8.0],    # on the bridge N1 looking east: the screening machine beside it, E1
+	["bhs_upper", Vector3(-159.2, -353.8, 88.75), -90.0, Vector2(0.5, 0.5), 70.0, -10.0], # on the upper walk U2 along the far wall, the lines coming in under it
+	["bhs_u1", Vector3(-157.0, -353.8, 90.0), 180.0, Vector2(0.5, 0.5), 70.0, -14.0],    # from U1's far end looking back over the hall
+	["bhs_xover", Vector3(-147.0, -358.4, 107.5), -26.6, Vector2(0.5, 0.5), 66.0, 6.0],   # the crossover X2 over the east side run, from the strip
+	["bhs_s3", Vector3(-147.5, -358.4, 97.5), 19.0, Vector2(0.5, 0.5), 70.0, 14.0],       # the stair S3 down from the upper walk into the north-east corner
+	["bhs_t2", Vector3(-168.0, -358.4, 93.0), 180.0, Vector2(0.5, 0.5), 72.0, 22.0],      # the problem bags, the transfer T2 overhead, the stair S1
+	["bhs_t2_top", Vector3(-163.9, -355.2, 99.8), 62.0, Vector2(0.5, 0.5), 58.0, 4.0],     # from the bridge N1's west end: the running transfer T2, its bags, over the problem bags (the user's view, 2026-12-15)
+	["bhs_note1", Vector3(-161.7, -358.35, 118.4), 159.5, Vector2(0.5, 0.5), 46.0, 0.0],   # the four DANGER notices (BaggageHall.DANGER): the lobby by the lift
+	["bhs_note2", Vector3(-170.2, -358.35, 106.6), 72.0, Vector2(0.5, 0.5), 62.0, 2.0],     # ... by the storage room's door
+	["bhs_note3", Vector3(-146.6, -358.35, 115.6), -157.0, Vector2(0.5, 0.5), 62.0, 0.0],   # ... in the MCC room
+	["bhs_note4", Vector3(-154.6, -358.35, 92.8), -14.0, Vector2(0.5, 0.5), 62.0, 2.0],     # ... by the far double door
+	["bhs_floor", Vector3(-156.5, -358.4, 117.2), 60.0, Vector2(0.5, 0.5), 62.0, -34.0],   # the floor's paint (gloss_floor.gdshader) in the lobby, looked down at
+	["bhs_stairs_wall", Vector3(-155.9, -358.4, 112.2), 222.0, Vector2(0.5, 0.5), 74.0, 0.0],   # the lobby's south-east: the stairs' door and the stair up to the deck, in the 4F corridors' wall
+	["bhs_cabinets", Vector3(-158.6, -358.4, 115.2), 18.0, Vector2(0.5, 0.5), 66.0, -2.0],   # the lobby's control cabinets side by side round the BHS column (the user's view)
+	["bhs_printer", Vector3(-166.0, -358.45, 111.1), 6.0, Vector2(0.5, 0.5), 60.0, -20.0],   # the supervisor's desk: the printer beside the PC
+	["bhs_over", Vector3(-172.5, -352.8, 108.5), -42.0, Vector2(0.5, 0.5), 84.0, -24.0],   # high in the west, over the strip: the floor to the north-east
+	["bhs_over2", Vector3(-143.5, -352.8, 89.5), 145.0, Vector2(0.5, 0.5), 84.0, -24.0],   # high in the north-east looking back over the lines
+	["bhs_cross", Vector3(-156.0, -358.35, 89.4), 90.0, Vector2(0.5, 0.5), 70.0, 4.0],     # west under the west lines where they run high (the far end)
+	["bhs_scan1", Vector3(-147.0, -358.35, 97.0), 180.0, Vector2(0.5, 0.5), 66.0, -8.0],   # LINE 1's scan station from the north-east
+	["bhs_scan2", Vector3(-147.0, -358.35, 106.5), 0.0, Vector2(0.5, 0.5), 66.0, -8.0],    # LINE 2's on the strip
+	["bhs_scan3", Vector3(-166.5, -358.35, 106.5), 0.0, Vector2(0.5, 0.5), 66.0, -8.0],    # LINE 3's on the strip
+	["bhs_scan4", Vector3(-166.5, -358.35, 97.0), 180.0, Vector2(0.5, 0.5), 66.0, -8.0],   # LINE 4's from the north-west
+	["bhs_eds", Vector3(-155.0, -358.35, 102.0), -35.0, Vector2(0.5, 0.5), 70.0, 5.0],     # the screening machine over the east lines, its monitor over the aisle
+	["bhs_in", Vector3(-155.35, -358.35, 96.0), 0.0, Vector2(0.5, 0.5), 72.0, 12.0],       # the lines coming in high through the far wall
+	["bhs_out", Vector3(-149.0, -358.35, 106.0), -70.0, Vector2(0.5, 0.5), 70.0, 4.0],     # the east lines going into the east wall
+	["bhs_motors", Vector3(-162.5, -358.35, 93.0), -35.0, Vector2(0.5, 0.5), 66.0, 15.0],  # LINE 4's gearmotors where it runs high
+	["bhs_steam", Vector3(-155.35, -358.35, 108.2), 0.0, Vector2(0.5, 0.5), 70.0, -2.0],   # steam out of the drain in the aisle
+	["bhs_smoke", Vector3(-155.4, -358.4, 109.0), 0.0, Vector2(0.5, 0.5), 70.0, 4.0],      # smoke off the floor up the aisle (2026-12-11), the red light in it
 	["bhs_control", Vector3(-165.0, -358.4, 114.6), 90.0, Vector2(0.5, 0.5), 66.0, -4.0],     # the control room: video wall, mimic panel, consoles
-	["bhs_control_out", Vector3(-161.0, -358.35, 117.0), 100.0, Vector2(0.5, 0.5), 70.0, -4.0],  # the control room's glass from the walkway
-	["bhs_store_out", Vector3(-166.0, -358.35, 107.0), 80.0, Vector2(0.5, 0.5), 72.0, 2.0],      # the storage room's door and its hall side from the walkway (2026-12-12)
+	["bhs_control_out", Vector3(-166.0, -358.35, 105.5), 160.0, Vector2(0.5, 0.5), 70.0, -4.0],  # the control room's north glass and door from the strip
+	["bhs_store_out", Vector3(-166.0, -358.35, 107.0), 80.0, Vector2(0.5, 0.5), 72.0, 2.0],      # the storage room's door and its hall side from the strip (2026-12-12)
 	["store_lockers", Vector3(-182.3, -358.4, 108.6), 0.0, Vector2(0.5, 0.5), 66.0, 2.0],      # in the storage room: the coin lockers and C-13 (no number plates, 2026-12-12)
-	["bhs_workshop", Vector3(-165.8, -358.4, 81.4), 40.0, Vector2(0.5, 0.5), 74.0, -8.0],     # inside the workshop cage
-	["bhs_cages", Vector3(-160.8, -358.35, 92.5), 70.0, Vector2(0.5, 0.5), 74.0, -6.0],      # the roll-cage park and the problem bags
-	["bhs_mcc", Vector3(-147.8, -358.4, 91.0), -100.0, Vector2(0.5, 0.5), 74.0, -4.0],       # under the far deck: the MCC lineup, spare racks
-	["bhs_oog", Vector3(-148.0, -358.35, 90.5), 20.0, Vector2(0.5, 0.5), 74.0, -8.0],        # past LINE 4: the encoding platform and the oversize bay
-	["bhs_review", Vector3(-144.0, -355.2, 95.5), 10.0, Vector2(0.5, 0.5), 74.0, -10.0],      # the far deck: level-2 review desks, the level-3 booth
-	["bhs_staff", Vector3(-139.5, -355.15, 112.0), 160.0, Vector2(0.5, 0.5), 74.0, -6.0],    # the near deck: the handlers' corner
+	["store_stain", Vector3(-174.9, -358.35, 108.8), 28.0, Vector2(0.5, 0.5), 70.0, -40.0],     # in the storage room: the first stain, in from the door
+	["bhs_staff", Vector3(-147.5, -358.35, 95.5), -120.0, Vector2(0.5, 0.5), 74.0, -6.0],    # the north-east: the handlers' corner
 ]
 
 var zones := {}            # name -> LightZone

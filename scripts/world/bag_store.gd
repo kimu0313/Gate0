@@ -11,7 +11,7 @@ extends Node3D
 ##
 ## For the story (BaggageStory) it keeps: the hall door (an OfficeKit.steel_door dictionary), the terminal, the log and
 ## the camera on the desk, the heap where the luggage figure (Ntt) first lies, the bags that creep, the locker that
-## moves, a nav grid over the floor (AStarGrid2D, `grid`) and the spots the old camera's photos were taken from.
+## moves and the spots the old camera's photos were taken from.
 
 const RX0 := -26.0               # the room inside (hall coordinates): x RX0..RX1, z RZ0..RZ1 (2026-12-12: 12 m east with
                                  # the hall's west wall, which came in to x -14 when the empty west strip was cut away)
@@ -31,7 +31,6 @@ const RACK_D := 0.9
 const COUNTER := Rect2(-15.4, -10.4, 0.7, 3.0)      # the counter by the way in (x, z, depth, length)
 const DESK_AT := Vector3(-24.9, 0, -1.6)            # the previous worker's desk (its middle, back to the south wall)
 const HEAP_AT := Vector3(-19.2, 0, -2.5)            # the heap of bags along the south wall (the figure lies in it)
-const CELL := 0.4                                   # the nav grid's cells
 const LAMP := Color(0.86, 0.93, 1.0)
 
 var h: BaggageHall
@@ -46,8 +45,6 @@ var camera_mesh: Node3D
 var creep_bags: Array = []              # {node, steps: Array[Vector3], at: int}
 var moving_locker: Node3D
 var moving_spots: Array = []             # [Transform3D, Transform3D]
-var grid: AStarGrid2D
-var blocks: Array[Rect2] = []            # the floor taken by what stands on it (x, z), for the nav grid
 var lights: Array[Light3D] = []
 var flicker: OmniLight3D
 var flicker_tube: MeshInstance3D
@@ -91,7 +88,6 @@ func _build() -> void:
 	_south_band()
 	_lights()
 	_flush()
-	_nav()
 	Geo.seal(self)
 	# the hall's door into it is the hall's (its dressed face to the hall): sealed too, it would go dark from the hall
 	for n in (hall_door.root as Node).find_children("*", "VisualInstance3D", true, false):
@@ -128,10 +124,6 @@ func _solid(mat: Material, c: Vector3, s: Vector3, yaw := 0.0) -> void:
 	Geo.blocker(self, c, s, yaw)
 
 
-func _block(x0: float, z0: float, x1: float, z1: float) -> void:
-	blocks.append(Rect2(minf(x0, x1), minf(z0, z1), absf(x1 - x0), absf(z1 - z0)))
-
-
 # --------------------------------------------------------------------------------------------
 # the shell: floor, ceiling, walls (the hall's west wall is the east one: its doorway is cut by BaggageHall), the doors
 func _shell() -> void:
@@ -139,8 +131,7 @@ func _shell() -> void:
 	var cz := (RZ0 + RZ1) * 0.5
 	var w := RX1 - RX0
 	var d := RZ1 - RZ0
-	var floor_m := Mats.shader_mat("res://shaders/bhs_floor.gdshader", {
-		"albedo_tex": load("res://assets/textures/level/floor_corridor_concrete.png"), "origin": BaggageHall.ORIGIN + Vector3(7.0, 0, 3.0), "shine": 0.0})
+	var floor_m := BaggageHall.gloss_floor(BaggageHall.ORIGIN + Vector3(7.0, 0, 3.0))
 	Geo.box(self, Vector3(cx - T * 0.5, -0.15, cz), Vector3(w + T, 0.3, d + 2 * T), floor_m)
 	# (the ceiling's edges stop halfway into the walls, not flush with their outer faces)
 	var c0 := RX0 - T * 0.5
@@ -227,7 +218,6 @@ func _lockers() -> void:
 		var w := 1.2
 		var ht := 2.04
 		_solid(body, Vector3(bx, ht * 0.5, RZ0 + LOCKER_D * 0.5), Vector3(w, ht, LOCKER_D))
-		_block(bx - w * 0.5, RZ0, bx + w * 0.5, LOCKER_FRONT)
 		_box(dark, Vector3(bx, 0.06, LOCKER_FRONT + 0.004), Vector3(w, 0.12, 0.01))          # the plinth
 		_box(body, Vector3(bx, ht + 0.03, RZ0 + LOCKER_D * 0.5 + 0.02), Vector3(w + 0.03, 0.06, LOCKER_D + 0.04))
 		for row in 4:
@@ -271,7 +261,6 @@ func _racks() -> void:
 				_box(beam, Vector3((x0 + x1) * 0.5, y - 0.05, z + s * (half - 0.03)), Vector3(x1 - x0, 0.09, 0.05))
 		_box(beam, Vector3((x0 + x1) * 0.5, 2.1, z), Vector3(x1 - x0, 0.05, 0.05))
 		Geo.blocker(self, Vector3((x0 + x1) * 0.5, 1.06, z), Vector3(x1 - x0 + 0.07, 2.12, RACK_D))
-		_block(x0 - 0.05, z - half, x1 + 0.05, z + half)
 		# bags on the levels
 		for y in [0.135, 0.875, 1.615]:
 			var x := x0 + 0.12
@@ -374,7 +363,6 @@ func _counter() -> void:
 	var cz := r.position.y + r.size.y * 0.5
 	_solid(body, Vector3(cx, 0.5, cz), Vector3(r.size.x - 0.04, 1.0, r.size.y))
 	_box(top, Vector3(cx, 1.02, cz), Vector3(r.size.x + 0.06, 0.04, r.size.y + 0.04))
-	_block(r.position.x, r.position.y, r.end.x, r.end.y)
 	# the terminal: a beige box with a green screen, a keyboard, at its north end, facing the room (-X)
 	var tr := Node3D.new()
 	add_child(tr)
@@ -404,7 +392,6 @@ func _counter() -> void:
 		var p := Vector3(-14.95, 0, -6.2 + k * 0.95)
 		_add(_bag_mesh(_case_mat(), _rng.randf() < 0.5), null, Transform3D(Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(0.44, 0.26, 0.68) / BhsLine.BAG), p + Vector3(0, 0.34, 0.13)))
 		Geo.blocker(self, p + Vector3(0, 0.36, 0), Vector3(0.5, 0.72, 0.3))
-		_block(p.x - 0.25, p.z - 0.15, p.x + 0.25, p.z + 0.15)
 
 
 # --------------------------------------------------------------------------------------------
@@ -412,7 +399,6 @@ func _counter() -> void:
 func _desk() -> void:
 	OfficeKit.desk(self, DESK_AT, PI, Vector3(1.4, OfficeKit.DESK_H, 0.7), 1.0, false, "steel")
 	Geo.blocker(self, DESK_AT + Vector3(0, 0.38, 0), Vector3(1.4, 0.76, 0.7))
-	_block(DESK_AT.x - 0.7, DESK_AT.z - 0.35, DESK_AT.x + 0.7, DESK_AT.z + 0.35)
 	OfficeKit.steel_chair(self, DESK_AT + Vector3(0.15, 0, -0.75), PI + 0.4, Color(0.18, 0.2, 0.22))
 	var top := DESK_AT.y + OfficeKit.DESK_H
 	OfficeKit.desk_lamp(self, DESK_AT + Vector3(0.52, top, 0.15), PI + 0.6)
@@ -474,14 +460,12 @@ func _south_band() -> void:
 		if _rng.randf() < 0.5:
 			_tag(p + Vector3(0, lift + 0.3, 0))
 	Geo.blocker(self, HEAP_AT + Vector3(0, 0.35, 0.25), Vector3(2.0, 0.7, 1.0))
-	_block(HEAP_AT.x - 1.0, HEAP_AT.z - 0.25, HEAP_AT.x + 1.0, RZ1)
 	# loose bags along the wall
 	for p: Vector3 in [Vector3(-22.6, 0, -1.7), Vector3(-21.9, 0, -1.6), Vector3(-16.9, 0, -1.65), Vector3(-17.6, 0, -1.6)]:
 		var sz := Vector3(0.44, 0.68, 0.26)
 		_add(_bag_mesh(_case_mat(), _rng.randf() < 0.4), null,
 			Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.3, 0.3)) * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(sz.x, sz.z, sz.y) / BhsLine.BAG), p + Vector3(0, 0.34, 0.13)))
 		Geo.blocker(self, p + Vector3(0, 0.34, 0), Vector3(0.48, 0.68, 0.3))
-		_block(p.x - 0.25, p.z - 0.2, p.x + 0.25, p.z + 0.2)
 	# the bags that creep: two cases in the aisle between R2 and R3, each with the steps it may take toward the door
 	for spec: Array in [[Vector3(-23.2, 0, -6.45), 0.4], [Vector3(-21.4, 0, -6.2), -0.3]]:
 		var n := Node3D.new()
@@ -561,61 +545,6 @@ func _process(dt: float) -> void:
 		var on := not (fmod(_t, 4.7) > 4.1 and fmod(_t * 13.0, 1.0) < 0.55) and not (fmod(_t, 9.3) > 8.95)
 		flicker.light_energy = float(flicker.get_meta("base_energy", 1.0)) * (1.0 if on else 0.08)
 		(flicker_tube.material_override as StandardMaterial3D).emission_energy_multiplier = 2.4 if on else 0.15
-
-
-# --------------------------------------------------------------------------------------------
-# the floor as a grid for whatever walks it (Ntt): cells taken by what stands on the floor are solid
-func _nav() -> void:
-	grid = AStarGrid2D.new()
-	var nx := int(ceil((RX1 - RX0) / CELL))
-	var nz := int(ceil((RZ1 - RZ0) / CELL))
-	grid.region = Rect2i(0, 0, nx, nz)
-	grid.cell_size = Vector2(CELL, CELL)
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	grid.update()
-	var pad := 0.28
-	for i in nx:
-		for k in nz:
-			var p := point_of(Vector2i(i, k))
-			if p.x < RX0 + pad or p.x > RX1 - pad or p.z < RZ0 + pad or p.z > RZ1 - pad:
-				grid.set_point_solid(Vector2i(i, k), true)
-				continue
-			for b: Rect2 in blocks:
-				if p.x > b.position.x - pad and p.x < b.end.x + pad and p.z > b.position.y - pad and p.z < b.end.y + pad:
-					grid.set_point_solid(Vector2i(i, k), true)
-					break
-
-
-func cell_of(p: Vector3) -> Vector2i:
-	return Vector2i(clampi(int((p.x - RX0) / CELL), 0, grid.region.size.x - 1), clampi(int((p.z - RZ0) / CELL), 0, grid.region.size.y - 1))
-
-
-func point_of(c: Vector2i) -> Vector3:
-	return Vector3(RX0 + (c.x + 0.5) * CELL, 0, RZ0 + (c.y + 0.5) * CELL)
-
-
-## The free cell nearest `c` (itself if free).
-func free_near(c: Vector2i) -> Vector2i:
-	if not grid.is_point_solid(c):
-		return c
-	for r in range(1, 6):
-		for dx in range(-r, r + 1):
-			for dz in range(-r, r + 1):
-				var q := c + Vector2i(dx, dz)
-				if grid.is_in_boundsv(q) and not grid.is_point_solid(q):
-					return q
-	return c
-
-
-## A path over the floor from `a` to `b` (hall coordinates), as points (the first is a's cell).
-func path(a: Vector3, b: Vector3) -> PackedVector3Array:
-	var ca := free_near(cell_of(a))
-	var cb := free_near(cell_of(b))
-	var out := PackedVector3Array()
-	for c: Vector2i in grid.get_id_path(ca, cb, true):
-		out.append(point_of(c))
-	return out
 
 
 # --------------------------------------------------------------------------------------------

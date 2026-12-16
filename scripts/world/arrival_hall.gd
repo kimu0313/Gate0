@@ -4,23 +4,23 @@ extends Node3D
 ## as an ordinary airport at night with a glass wall onto the apron; then, at half that size, laid out like a real
 ## arrivals building and with the power out (user: "1,2층 공항 너무 커 규모 절반으로 줄여줘. 그리고 이거 공포게임인데
 ## 분위기가 전혀 공포가 아니잖아. 배치도 공항 같지도 않아." — asked, they chose the real arrival flow and a blacked-out
-## airport).
+## airport); since 2026-12-15 the lobby after their pictures of a dark two-storey hall: thick square concrete columns, the
+## two floors joined round an open well with a pair of escalators coming up through it.
 ##
 ## Built far off at ORIGIN like BaggageHall, in its own coordinates: x along the building (X0 west .. X1 east), z across
 ## (north -ZW .. south +ZW), the 1F floor at y 0, the 2F floor at F2. The whole south side is one glass curtain wall,
 ## both storeys high, onto the apron in fog. The way a passenger comes: off the airliner by the jet bridge through the
 ## gate door in the glass (2F, the gate lounge over the west block x X0 .. WEST_X), along the lounge to the escalators
-## at its north-west corner, down into immigration (입국 심사장, 1F, north side of the west block), south through the
-## booths into the baggage claim (수하물 수취장, two carousels), east through customs (세관 검사구역) and out of its
-## doors (jammed half open) into the arrivals lobby (도착 로비, x WEST_X .. X1, two storeys high: the meeting rail,
-## the arrivals board over the doors, the information desk, the services under the 2F walkway along its north wall —
-## 분실물 센터, 환전, the 택시 · 버스 exit, 편의점 — and the lift and the stairs' doors in its east wall). From the gate
-## lounge's glass balustrade and the 2F walkway you look down on the lobby.
+## at its north-west corner (or round the well to the lobby's own pair, LOBBY_ESC_X), down into immigration (입국 심사장, 1F, north side of the west block), south through the
+## booths into the baggage claim (수하물 수취장, two carousels), east through customs (세관 검사구역), open between the
+## columns to the arrivals lobby (도착 로비, x WEST_X .. X1: the escalators, the information desk, the arrivals board and the
+## world clocks on the east wall, the services under the 2F walkway along its north wall — 분실물 센터, 환전, the 택시 · 버스
+## exit, 편의점 — and the lift and the stairs' doors in its east wall). The 2F is a gallery all round the well, glass
+## balustrades along it, the gate lounge west of it.
 ##
-## The power is out: the ceilings' lights are dead; a few emergency lights on their batteries, green exit signs, one
-## or two fittings flickering, a vending machine still lit, one row of the arrivals board lit and flickering; fog on
-## the floors and thick fog outside, the airliner at the gate a shape with its red beacon turning. You need the
-## flashlight. The hall has its own look (environment()), put on the camera while it is in the hall.
+## Half the power is out: long pendants over the well, a few ceiling lamps and the light line along the 2F's edge still
+## burn, some flicker, the rest are dead; emergency lights, green exit signs, a vending machine, one row of the arrivals
+## board; fog on the floors and thick fog outside, the airliner at the gate a shape with its red beacon turning. The hall has its own look (environment()), put on the camera while it is in the hall.
 
 const ORIGIN := Vector3(160, -400, 0)
 const X0 := -25.0                 # the west wall's inner face
@@ -33,12 +33,26 @@ const UNDER := F2 - SLAB          # the 2F slab's underside: the 1F ceiling unde
 const HALL_H := 10.5              # the ceiling over the lobby and the 2F
 const WEST_X := -3.0              # the west block (1F: immigration, claim, customs; 2F: the gate lounge) is x X0 .. WEST_X
 const WALK_Z := -6.0              # the 2F walkway over the lobby's north side: x WEST_X .. X1, z -ZW .. WALK_Z
+## The 2F runs all the way round the open middle of the lobby (the well: x WEST_X .. WELL_E, z WALK_Z .. WELL_S), the
+## escalators coming up through it (user, 2026-12-15, two pictures from the 2F: "1,2층이 이렇게 이어져 있는거지").
+const WELL_E := 19.4
+const WELL_S := 7.2
+const GALLERY_X := -7.4           # the west gallery's back edge: past it the gate lounge's carpet
+const GAL_H := 9.5                # the galleries' low dark ceiling
+const SKY_H := 13.4               # the ceiling over the well: a black grid of beams, pale walls up to it
 const CLAIM_H := UNDER
 const RAIL_H := 1.1               # the 2F's glass balustrades
-const COL_R := 0.4
-## Round columns, all from the floor to the ceiling (through the 2F where there is one).
-const COLUMNS := [Vector2(-14.0, -2.6), Vector2(-14.0, 10.4), Vector2(-3.7, -1.0), Vector2(-3.7, 9.0),
-	Vector2(4.0, WALK_Z - 0.75), Vector2(14.0, WALK_Z - 0.75), Vector2(22.0, WALK_Z - 0.75), Vector2(4.0, 3.0), Vector2(14.0, 3.0)]
+## The square columns of rough concrete (user, 2026-12-15, a picture of a dark hall with thick square columns under a low
+## ceiling, open to a two-storey space with an escalator pair: "공항 1층 이런 형태로 해줘 에스컬레이터 이렇게 있고"): a
+## grid in the low west hall, the rest round the well just behind its edge. All but the two by the glass in the west go on
+## up through the 2F to its ceiling.
+const COL := 1.0
+const COL_LEDGE := 2.72           # the ledge round each, the narrower shaft over it
+const COLUMNS := [Vector2(-18.2, -3.0), Vector2(-11.3, -3.0), Vector2(-18.2, 3.75), Vector2(-11.3, 3.75),
+	Vector2(-18.2, 10.55), Vector2(-11.3, 10.55),
+	Vector2(-3.9, -6.9), Vector2(-3.9, 0.6), Vector2(-3.9, 8.1),
+	Vector2(2.2, -6.9), Vector2(12.4, -6.9), Vector2(20.3, -6.9), Vector2(20.3, 0.6),
+	Vector2(3.2, 8.1), Vector2(12.0, 8.1), Vector2(20.3, 8.1)]
 const MULLION := 2.5              # the curtain wall's bays
 const GLASS_TIERS := [0.15, 2.6, UNDER, F2, 8.0, HALL_H]   # its transoms; UNDER .. F2 is an opaque band (the 2F's edge)
 const APRON_Y := -0.6             # the apron outside, a little below the floor
@@ -49,6 +63,9 @@ const ESC_FOOT_X := -20.5
 const ESC_TOP_X := ESC_FOOT_X + F2 * 1.7320508          # where the incline meets the 2F (F2 / tan 30°)
 const ESC_HALF := 0.82
 const WELL_Z1 := -8.1                                    # the 2F's opening over them: x X0 .. ESC_TOP_X, z -ZW .. WELL_Z1
+# the lobby's own pair, in the open (the picture's): rising north to the 2F walkway
+const LOBBY_ESC_X := [4.4, 6.8]        # (a wide stone divider between them)
+const LOBBY_ESC_FOOT_Z := WALK_Z + F2 * 1.7320508        # where the incline starts; it meets the 2F at WALK_Z
 # the gate (2F): its door in the glass wall to the jet bridge
 const GATE_X := -8.75
 # immigration (1F, the west block's north side): the booths in a row across it, passengers go south between them
@@ -80,12 +97,13 @@ const BAYS_1F := [["lostfound", "분실물 센터|Lost & Found"], ["shutter", "�
 # the east end: the lift and the stairs' door on each floor, in the east wall facing west (under / on the walkway)
 const LIFT_Z := -10.3
 const STAIR_Z := -7.3
-const INFO_DESK := Vector3(11.0, 0, -1.6)
+const INFO_DESK := Vector3(15.8, 0, -1.2)
 
-const LIGHT := Color(1.0, 0.94, 0.86)        # what is still lit: warm white
+const LIGHT := Color(0.86, 0.95, 0.93)       # what is still lit: a cold white, a little green
+const PENDANT := Color(1.0, 0.97, 0.78)      # the long lamps hanging in the well
 const EMERGENCY := Color(1.0, 0.9, 0.72)     # the emergency lights on their batteries
 const FOG_LIGHT := Color(0.66, 0.74, 0.82)    # the fog's glow through the glass
-const AMBIENT := Color(0.05, 0.054, 0.062)
+const AMBIENT := Color(0.1, 0.116, 0.118)
 const FOG := 0.012
 const EXPOSURE := 1.2
 
@@ -168,7 +186,7 @@ func _hall_env() -> Environment:
 		# cold and drained, the darks a little green
 		_env.adjustment_color_correction = Atmosphere.grade_lut(Vector3(-0.012, 0.004, 0.006), Vector3(-0.01, 0.0, 0.012))
 		_env.adjustment_saturation = 0.62
-		_env.adjustment_contrast = 1.14
+		_env.adjustment_contrast = 1.06
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_env.ambient_light_color = AMBIENT
 		_env.ambient_light_energy = 1.0
@@ -225,6 +243,11 @@ func _animate(_dt: float) -> void:
 				f.level = _frng.randf_range(0.8, 1.0)
 				f.next = t + _frng.randf_range(0.15, 2.4)
 			(f.light as Light3D).light_energy = f.base * f.level
+			if f.light.has_meta("bounce"):
+				var o: OmniLight3D = f.light.get_meta("bounce")
+				if not f.has("base_o"):
+					f.base_o = o.light_energy
+				o.light_energy = f.base_o * f.level
 			if f.mat:
 				(f.mat as StandardMaterial3D).emission_energy_multiplier = f.emi * maxf(f.level, 0.02)
 	for b: Dictionary in _beacons:
@@ -249,6 +272,7 @@ func _build() -> void:
 	_walls()
 	_glass_wall()
 	_columns()
+	_pendants()
 	for f: int in [2, 1]:
 		var yb := F2 if f == 2 else 0.0
 		lift_cars[f] = Lift.car(self, Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(X1, yb, LIFT_Z)), WALL_T, f, 4)
@@ -274,13 +298,13 @@ func _build() -> void:
 
 
 func _mats() -> void:
-	_m.floor = Mats.shader_mat("res://shaders/granite_floor.gdshader", {"origin": ORIGIN, "tone": 0.66, "accent": 0.0})
+	_m.floor = Mats.shader_mat("res://shaders/granite_floor.gdshader", {"origin": ORIGIN, "tone": 0.46, "accent": 0.22, "roughness_base": 0.2})
 	_m.carpet = Mats.shader_mat("res://shaders/carpet_streak.gdshader", {"origin": ORIGIN})
 	_m.wall = Mats.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.46, 0.465, 0.47), "dark": Color(0.42, 0.425, 0.43),
 		"panel_w": 1.2, "panel_h": 3.0, "joint": 0.004, "tie": 0.0, "roughness": 0.6})
 	_m.pier = Mats.std(Color(0.5, 0.505, 0.51), 0.4, 0.35)
 	_m.ceiling = Mats.std(Color(0.1, 0.102, 0.108), 0.7)
-	_m.soffit = Mats.std(Color(0.2, 0.202, 0.208), 0.65)
+	_m.soffit = Mats.std(Color(0.055, 0.057, 0.06), 0.7)
 	_m.tiles = Mats.shader_mat("res://shaders/ceiling_tiles.gdshader", {"tile_color": Color(0.46, 0.465, 0.46), "bar_color": Color(0.56, 0.56, 0.56)})
 	_m.fascia = Mats.std(Color(0.4, 0.405, 0.41), 0.35, 0.45)
 	_m.fascia_dark = Mats.std(Color(0.045, 0.047, 0.05), 0.45)
@@ -288,7 +312,21 @@ func _mats() -> void:
 	_m.rail = Mats.std(Color(0.72, 0.73, 0.74), 0.22, 0.9)
 	_m.chrome = Mats.std(Color(0.78, 0.79, 0.8), 0.14, 1.0)
 	_m.leather = Mats.std(Color(0.028, 0.03, 0.032), 0.38)
-	_m.column = Mats.std(Color(0.66, 0.67, 0.69), 0.3, 0.4)
+	_m.column = Mats.shader_mat("res://shaders/rough_concrete.gdshader", {"base_height": ORIGIN.y})
+	_m.column_up = Mats.shader_mat("res://shaders/rough_concrete.gdshader", {"base_height": ORIGIN.y, "color": Color(0.34, 0.342, 0.335),
+		"dark": Color(0.2, 0.203, 0.2), "relief": 0.7, "foot": 0.0})
+	_m.esc_stone = Mats.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.5, 0.495, 0.47), "dark": Color(0.3, 0.3, 0.285),
+		"panel_w": 1.4, "panel_h": 1.4, "joint": 0.006, "tie": 0.0, "base_height": ORIGIN.y, "roughness": 0.7})
+	_m.upper_wall = Mats.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.52, 0.51, 0.47), "dark": Color(0.45, 0.442, 0.408),
+		"panel_w": 3.2, "panel_h": 1.45, "joint": 0.016, "tie": 0.0, "base_height": ORIGIN.y + GAL_H - 0.3, "roughness": 0.85})
+	_m.sky_panel = Mats.std(Color(0.3, 0.305, 0.3), 0.8)
+	_m.paving = Mats.shader_mat("res://shaders/granite_floor.gdshader", {"origin": ORIGIN, "base": Color(0.5, 0.495, 0.46), "dark_grain": Color(0.3, 0.295, 0.27),
+		"pale_grain": Color(0.62, 0.61, 0.57), "joint_color": Color(0.16, 0.16, 0.15), "tile": 0.9, "tone": 0.72, "accent": 0.18, "roughness_base": 0.42})
+	_m.tube_lit = Mats.emissive(PENDANT, 3.4, PENDANT)
+	_m.tube_dead = Mats.std(Color(0.3, 0.3, 0.26), 0.35)
+	_m.banner = Mats.std(Color(0.3, 0.028, 0.026), 0.9)
+	_m.bench_wood = Mats.std(Color(0.31, 0.235, 0.15), 0.7)
+	_m.led = Mats.emissive(Color(0.93, 0.98, 1.0), 2.6, Color(0.8, 0.82, 0.84))
 	_m.mullion = Mats.std(Color(0.05, 0.055, 0.06), 0.35, 0.6)
 	_m.glass = Mats.get_mat("glass")
 	_m.frosted = _frosted()
@@ -307,7 +345,7 @@ func _mats() -> void:
 	# the power is out: the signs' and the screens' faces are dead
 	_m.sign_lit = Mats.std(Color(0.5, 0.52, 0.52), 0.4)
 	_m.board = Mats.std(Color(0.012, 0.012, 0.015), 0.3)
-	_m.fixture = Mats.emissive(Color(1.0, 0.95, 0.88), 3.0, Color(1.0, 0.95, 0.88))
+	_m.fixture = Mats.emissive(Color(0.9, 0.98, 0.96), 3.0, Color(0.9, 0.96, 0.94))
 	_m.dead = Mats.std(Color(0.5, 0.5, 0.48), 0.4)          # a dead fitting's diffuser
 	_m.slot = Mats.std(Color(0.16, 0.16, 0.16), 0.5)
 	_m.screen = Mats.std(Color(0.02, 0.025, 0.03), 0.15, 0.2)
@@ -345,35 +383,83 @@ func _floors() -> void:
 	_box(_m.floor, Vector3((X0 + X1) * 0.5, -0.15, 0), Vector3(X1 - X0 + 0.6, 0.3, 2.0 * ZW + 0.6), 0.0, true)
 
 
-## The 2F: the gate lounge over the whole west block (but the escalators' opening at its north-west corner) and the
-## walkway along the lobby's north side; carpeted, their edges deep dark fascias with glass balustrades.
+## The 2F: the gate lounge over the west block (but the escalators' opening at its north-west corner), carpeted, and the
+## galleries round the well, paved; the well's edges a pale stone fascia with a line of white light along its top (some
+## lengths of it dead), black-framed glass balustrades behind it.
 func _slabs() -> void:
-	var rects := [Rect2(X0, WELL_Z1, WEST_X - X0, ZW - WELL_Z1), Rect2(ESC_TOP_X, -ZW, WEST_X - ESC_TOP_X, WELL_Z1 + ZW),
-		Rect2(WEST_X, -ZW, X1 - WEST_X, WALK_Z + ZW)]
-	for r: Rect2 in rects:
+	var stone := [Rect2(ESC_TOP_X, -ZW, X1 - ESC_TOP_X, WELL_Z1 + ZW), Rect2(GALLERY_X, WELL_Z1, X1 - GALLERY_X, WALK_Z - WELL_Z1),
+		Rect2(GALLERY_X, WALK_Z, WEST_X - GALLERY_X, ZW - WALK_Z), Rect2(WEST_X, WELL_S, X1 - WEST_X, ZW - WELL_S),
+		Rect2(WELL_E, WALK_Z, X1 - WELL_E, WELL_S - WALK_Z)]
+	for r: Rect2 in stone + [Rect2(X0, WELL_Z1, GALLERY_X - X0, ZW - WELL_Z1)]:
 		var c := r.get_center()
 		_box(_m.soffit, Vector3(c.x, UNDER + (SLAB - 0.03) * 0.5, c.y), Vector3(r.size.x, SLAB - 0.03, r.size.y), 0.0, true)
-		_box(_m.carpet, Vector3(c.x, F2 - 0.015, c.y), Vector3(r.size.x, 0.03, r.size.y), 0.0, true)
-	# the edges over the lobby: the gate lounge's (x WEST_X, facing east) and the walkway's (z WALK_Z, facing south)
+		_box(_m.paving if stone.has(r) else _m.carpet, Vector3(c.x, F2 - 0.015, c.y), Vector3(r.size.x, 0.03, r.size.y), 0.0, true)
 	var fy := (UNDER - 0.4 + F2 + 0.04) * 0.5
 	var fh := F2 + 0.04 - UNDER + 0.4
-	_box(_m.fascia, Vector3(WEST_X + 0.04, fy, (WALK_Z + ZW) * 0.5), Vector3(0.08, fh, ZW - WALK_Z), 0.0)
-	_box(_m.fascia, Vector3((WEST_X + X1) * 0.5, fy, WALK_Z + 0.04), Vector3(X1 - WEST_X, fh, 0.08), 0.0)
-	_balustrade(Vector2(WEST_X - 0.16, WALK_Z - 0.16), Vector2(WEST_X - 0.16, ZW - 0.12))
-	_balustrade(Vector2(WEST_X - 0.16, WALK_Z - 0.16), Vector2(X1 - 0.05, WALK_Z - 0.16))
+	# (the north edge is open where the lobby's escalators come up)
+	var e0: float = LOBBY_ESC_X[0] - ESC_HALF - 0.04
+	var e1: float = LOBBY_ESC_X[1] + ESC_HALF + 0.04
+	# each edge: a -> b, out into the well; [a, b, out, dead lengths of its light]
+	for e: Array in [[Vector2(WEST_X, WALK_Z), Vector2(e0, WALK_Z), Vector2(0, 1), [1]], [Vector2(e1, WALK_Z), Vector2(WELL_E, WALK_Z), Vector2(0, 1), [2, 3]],
+			[Vector2(WEST_X, WALK_Z), Vector2(WEST_X, WELL_S), Vector2(1, 0), [2, 5]], [Vector2(WELL_E, WALK_Z), Vector2(WELL_E, WELL_S), Vector2(-1, 0), [4]],
+			[Vector2(WEST_X, WELL_S), Vector2(WELL_E, WELL_S), Vector2(0, -1), [0, 5, 6, 10]]]:
+		var a: Vector2 = e[0]
+		var b: Vector2 = e[1]
+		var out: Vector2 = e[2]
+		_seg(_m.esc_stone, a + out * 0.04, b + out * 0.04, fy, 0.08, fh)
+		var n := maxi(2, roundi(a.distance_to(b) / 2.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n) + (b - a).normalized() * 0.01 + out * 0.092
+			var q := a.lerp(b, (k + 1.0) / n) - (b - a).normalized() * 0.01 + out * 0.092
+			_seg(_m.dead if (e[3] as Array).has(k) else _m.led, p, q, F2 + 0.012, 0.024, 0.03, 0.0, false, true)
+	var w := WEST_X - 0.16
+	var nz := WALK_Z - 0.16
+	var ea := WELL_E + 0.16
+	var so := WELL_S + 0.16
+	_balustrade(Vector2(w, nz), Vector2(w, so))
+	_balustrade(Vector2(w, so), Vector2(ea, so))
+	_balustrade(Vector2(ea, nz), Vector2(ea, so))
+	_balustrade(Vector2(w, nz), Vector2(e0, nz))
+	_balustrade(Vector2(e1, nz), Vector2(ea, nz))
 	# round the escalators' opening (its east end is where they come up)
 	_balustrade(Vector2(X0 + 0.05, WELL_Z1 + 0.16), Vector2(ESC_TOP_X - 0.25, WELL_Z1 + 0.16))
 	_bbox(_m.fascia_dark, Vector3((X0 + ESC_TOP_X) * 0.5, UNDER + SLAB * 0.5, WELL_Z1 - 0.004), Vector3(ESC_TOP_X - X0, SLAB, 0.008))
 
 
-## The ceilings: the hall's, dark, over the lobby and the 2F, with long light slots (dead) and downlights (most dead).
+## The ceilings: the gate lounge's, dark, with long light slots (dead); the galleries', lower and black; over the well
+## pale walls going on up to a black grid of beams.
 func _ceilings() -> void:
-	_box(_m.ceiling, Vector3((X0 + X1) * 0.5, HALL_H + 0.15, 0.0), Vector3(X1 - X0, 0.3, 2.0 * ZW))
+	_box(_m.ceiling, Vector3((X0 + GALLERY_X) * 0.5, HALL_H + 0.15, 0.0), Vector3(GALLERY_X - X0, 0.3, 2.0 * ZW))
 	var z := -10.5
 	while z < ZW - 1.0:
-		_bbox(_m.slot, Vector3((X0 + X1) * 0.5, HALL_H - 0.004, z), Vector3(X1 - X0 - 2.0, 0.008, 0.08))
-		_bbox(_m.frame, Vector3((X0 + X1) * 0.5, HALL_H - 0.002, z), Vector3(X1 - X0 - 1.9, 0.004, 0.14))
+		_bbox(_m.slot, Vector3((X0 + GALLERY_X) * 0.5, HALL_H - 0.004, z), Vector3(GALLERY_X - X0 - 2.0, 0.008, 0.08))
+		_bbox(_m.frame, Vector3((X0 + GALLERY_X) * 0.5, HALL_H - 0.002, z), Vector3(GALLERY_X - X0 - 1.9, 0.004, 0.14))
 		z += 3.0
+	var in_ := 0.1         # (they end inside the well's walls)
+	for r: Rect2 in [Rect2(GALLERY_X, -ZW, X1 - GALLERY_X, WALK_Z - in_ + ZW), Rect2(GALLERY_X, WALK_Z - in_, WEST_X - in_ - GALLERY_X, ZW - WALK_Z + in_),
+			Rect2(WEST_X - in_, WELL_S + in_, X1 - WEST_X + in_, ZW - WELL_S - in_), Rect2(WELL_E + in_, WALK_Z - in_, X1 - WELL_E - in_, WELL_S - WALK_Z + in_ * 2.0)]:
+		var c := r.get_center()
+		_box(_m.soffit, Vector3(c.x, (GAL_H + HALL_H + 0.3) * 0.5, c.y), Vector3(r.size.x, HALL_H + 0.3 - GAL_H, r.size.y))
+	# the well's walls, from a lip under the galleries' ceiling up
+	var y0 := GAL_H - 0.3
+	var t := 0.2
+	var cx := (WEST_X + WELL_E) * 0.5
+	var cz := (WALK_Z + WELL_S) * 0.5
+	var lx := WELL_E - WEST_X
+	var lz := WELL_S - WALK_Z
+	for sgn: float in [-1.0, 1.0]:
+		_box(_m.upper_wall, Vector3(cx, (y0 + SKY_H) * 0.5, cz + sgn * (lz + t) * 0.5), Vector3(lx + t * 2.0, SKY_H - y0, t))
+		_box(_m.upper_wall, Vector3(cx + sgn * (lx + t) * 0.5, (y0 + SKY_H) * 0.5, cz), Vector3(t, SKY_H - y0, lz))
+		# a moulding along their foot
+		_bbox(_m.column_up, Vector3(cx, y0 + 0.07, cz + sgn * (lz * 0.5 - 0.02)), Vector3(lx, 0.14, 0.04))
+		_bbox(_m.column_up, Vector3(cx + sgn * (lx * 0.5 - 0.02), y0 + 0.07, cz), Vector3(0.04, 0.14, lz - 0.08))
+	_box(_m.sky_panel, Vector3(cx, SKY_H + 0.1, cz), Vector3(lx + t * 2.0, 0.2, lz + t * 2.0))
+	var nx := 14
+	for k in range(1, nx):
+		var big := k % 3 == 0
+		_bbox(_m.black, Vector3(WEST_X + lx * k / nx, SKY_H - (0.3 if big else 0.11), cz), Vector3(0.16 if big else 0.08, 0.6 if big else 0.22, lz))
+	for k in range(1, 8):
+		_bbox(_m.black, Vector3(cx, SKY_H - 0.1, WALK_Z + lz * k / 8.0), Vector3(lx, 0.2, 0.07))
 
 
 func _walls() -> void:
@@ -390,9 +476,8 @@ func _walls() -> void:
 	for cz: float in CAROUSELS:
 		holes.append([cz - 0.75 - az, cz + 0.75 - az, 1.3, 0.3])
 	Geo.wall(self, Vector2(xw, az), Vector2(xw, -az), h, _m.wall, WALL_T, holes)
-	# the west block's wall onto the lobby (1F): customs' exit
-	Geo.wall(self, Vector2(WEST_X, -ZW), Vector2(WEST_X, ZW), UNDER, _m.wall, WALL_T,
-		[[CUSTOMS_EXIT_Z - EXIT_W * 0.5 + ZW, CUSTOMS_EXIT_Z + EXIT_W * 0.5 + ZW, 2.65]])
+	# (no wall between the low west hall and the lobby since 2026-12-15: columns; only the first service's side wall)
+	Geo.wall(self, Vector2(WEST_X, -ZW), Vector2(WEST_X, -SHOP_Z - PIER * 0.5), UNDER, _m.wall, WALL_T)
 	# east: the lift's doorway and the stairs' on each floor (under / on the walkway), plain past it
 	var xe := X1 + WALL_T * 0.5
 	var lw := Lift.OPEN_W * 0.5
@@ -406,12 +491,11 @@ func _walls() -> void:
 	for k in range(1, BAYS1 + 1):
 		var x := BAY1_X0 + k * BAY
 		_box(_m.wall, Vector3(x, UNDER * 0.5, -(FRONT_Z + ZW) * 0.5), Vector3(0.2, UNDER, ZW - FRONT_Z), 0.0, true)
-	for k in range(1, BAYS1 + 1):
+	for k in BAYS1 + 1:
 		var px := BAY1_X0 + k * BAY
 		_box(_m.pier, Vector3(px, UNDER * 0.5, -SHOP_Z), Vector3(PIER, UNDER, PIER))
 	# a dark skirting along the walls the public sees
 	_bbox(_m.fascia_dark, Vector3(X1 - 0.006, 0.06, (WALK_Z + ZW) * 0.5), Vector3(0.012, 0.12, ZW - WALK_Z))
-	_bbox(_m.fascia_dark, Vector3(WEST_X + 0.156, 0.06, (CUSTOMS_EXIT_Z + EXIT_W * 0.5 + ZW) * 0.5), Vector3(0.012, 0.12, ZW - CUSTOMS_EXIT_Z - EXIT_W * 0.5))
 
 
 ## The glass curtain wall along the south side, both storeys: deep dark mullions every MULLION, transoms, an opaque
@@ -444,7 +528,7 @@ func _glass_wall() -> void:
 		_bbox(_m.mullion, Vector3(cx, GLASS_TIERS[t], zg), Vector3(ln, 0.08, 0.14))
 	_bbox(_m.mullion, Vector3(cx, HALL_H - 0.05, zg), Vector3(ln, 0.1, 0.16))
 	Geo.blocker(self, Vector3(cx, 1.2, ZW + 0.05), Vector3(ln, 2.4, 0.2))
-	Geo.blocker(self, Vector3((X0 + WEST_X) * 0.5, F2 + 1.2, ZW + 0.05), Vector3(WEST_X - X0, 2.4, 0.2))
+	Geo.blocker(self, Vector3(cx, F2 + 1.2, ZW + 0.05), Vector3(ln, 2.4, 0.2))
 	# outside: the plinth down to the apron, the roof's edge
 	_box(_m.concrete, Vector3(cx, (APRON_Y - 0.01) * 0.5, ZW + 0.35), Vector3(ln + 0.6, -APRON_Y - 0.01, 0.5))   # (its top 1 cm under the floor slab it runs into)
 	_box(_m.mullion, Vector3(cx, HALL_H + 0.7, ZW + 1.8), Vector3(ln + 0.6, 1.0, 3.5))
@@ -471,14 +555,85 @@ func _gate_door(a: float, b: float) -> void:
 		_member(_m.steel_dark, Vector3(GATE_X + sx * 0.6, F2 + 3.25, ZW - 0.6), Vector3(GATE_X + sx * 0.6, HALL_H, ZW - 0.6), 0.012, 0.012, Vector3.FORWARD)
 
 
-## Round columns, floor to ceiling.
+## The square columns: on each floor a dark plinth, the rough shaft up to a ledge, a narrower darker shaft over it to the
+## ceiling; on the 1F along the lobby's west edge a black band round them with the floor's name, lit.
 func _columns() -> void:
 	for c: Vector2 in COLUMNS:
-		Geo.cyl(self, Vector3(c.x, HALL_H * 0.5, c.y), COL_R, HALL_H, _m.column, true, 40)
-		var on_2f := c.x < WEST_X or c.y < WALK_Z
-		for yb: float in ([0.0, F2] if on_2f else [0.0]):
-			Geo.cyl(self, Vector3(c.x, yb + 0.05, c.y), COL_R + 0.015, 0.1, _m.fascia_dark, false, 40)
-		Geo.cyl(self, Vector3(c.x, HALL_H - 0.04, c.y), COL_R + 0.03, 0.08, _m.steel_dark, false, 40)
+		_column(c, 0.0, UNDER)
+		if c.y < 10.0:
+			_column(c, F2, HALL_H if c.x < GALLERY_X else GAL_H)
+		if is_equal_approx(c.x, -3.9):
+			var y := 3.62
+			_box(_m.board, Vector3(c.x, y, c.y), Vector3(COL + 0.04, 0.46, COL + 0.04))
+			for k in 4:
+				var yaw := k * PI / 2
+				var l := Geo.label(self, "도착  LEVEL 1", Vector3(c.x, y, c.y) + Basis(Vector3.UP, yaw) * Vector3(0, 0, COL * 0.5 + 0.0215), yaw, 64,
+					Color(0.82, 0.86, 0.86), 0.004, false, "sign")
+				Geo.fit(l, COL - 0.16, 0.2)
+
+
+func _column(c: Vector2, y0: float, y1: float) -> void:
+	_box(_m.fascia_dark, Vector3(c.x, y0 + 0.21, c.y), Vector3(COL + 0.2, 0.42, COL + 0.2), 0.0)
+	_box(_m.column, Vector3(c.x, y0 + (0.4 + COL_LEDGE) * 0.5, c.y), Vector3(COL, COL_LEDGE - 0.4, COL))
+	_box(_m.column, Vector3(c.x, y0 + COL_LEDGE + 0.05, c.y), Vector3(COL + 0.12, 0.1, COL + 0.12))
+	_box(_m.column_up, Vector3(c.x, (y0 + COL_LEDGE + 0.1 + y1) * 0.5, c.y), Vector3(COL - 0.08, y1 - y0 - COL_LEDGE - 0.1, COL - 0.08))
+	Geo.blocker(self, Vector3(c.x, (y0 + y1) * 0.5, c.y), Vector3(COL + 0.12, y1 - y0, COL + 0.12))
+
+
+## Long lamps on cables at different heights down the well, and the airport's red banners between them.
+const PENDANTS := [[0.2, -2.6, 8.7, 1], [2.0, 3.8, 9.9, 0], [8.9, -3.9, 8.5, 1], [9.4, 1.6, 10.2, 1], [11.4, 5.2, 9.0, 0],
+	[13.2, -1.2, 9.2, 2], [15.0, 3.4, 8.6, 1], [17.3, -3.6, 9.8, 1], [17.8, 1.4, 8.9, 0], [-1.2, 1.6, 10.0, 1]]
+
+
+func _pendants() -> void:
+	for p: Array in PENDANTS:
+		var lit: int = p[3]
+		var mat: Material = _m.tube_dead if lit == 0 else ((_m.tube_lit as StandardMaterial3D).duplicate() if lit == 2 else _m.tube_lit)
+		var at := Vector3(p[0], p[2], p[1])
+		Geo.cyl(self, at + Vector3(0, 0.65, 0), 0.15, 1.3, mat, false, 24)
+		for y: float in [-0.02, 1.33]:
+			Geo.cyl(self, at + Vector3(0, y, 0), 0.16, 0.06, _m.black, false, 24)
+		_member(_m.black, at + Vector3(0, 1.34, 0), Vector3(at.x, SKY_H, at.z), 0.014, 0.014, Vector3.FORWARD)
+		if lit == 0:
+			continue
+		var o := Geo.omni(self, at + Vector3(0, 0.65, 0), PENDANT, 3.2, 9.5)
+		o.light_specular = 0.3
+		o.light_volumetric_fog_energy = 1.2
+		# (its light down the well: what reaches the 1F's floor)
+		var l := SpotLight3D.new()
+		l.light_color = PENDANT
+		l.light_energy = 9.0
+		l.spot_range = at.y + 5.0
+		l.spot_angle = 42.0
+		l.spot_attenuation = 0.8
+		l.spot_angle_attenuation = 1.2
+		l.light_specular = 0.4
+		l.light_volumetric_fog_energy = 0.35
+		add_child(l)
+		l.position = at + Vector3(0, -0.1, 0)
+		l.rotation.x = -PI / 2
+		if lit == 2:
+			l.set_meta("bounce", o)
+			_flick.append({"light": l, "base": 9.0, "mat": mat, "emi": 3.4, "level": 1.0, "next": 0.0})
+	for b: Array in [[-0.6, -4.7, 8.3], [10.4, -4.6, 8.8], [16.2, 5.4, 8.4]]:
+		_banner(Vector3(b[0], b[2], b[1]))
+
+
+## A red cloth banner, faded, hung from the well's ceiling (its foot at `at`), lettered both sides.
+func _banner(at: Vector3) -> void:
+	var w := 1.15
+	var h := 3.1
+	_box(_m.banner, at + Vector3(0, h * 0.5, 0), Vector3(w, h, 0.012))
+	for y: float in [0.0, h]:
+		_bbox(_m.black, at + Vector3(0, y, 0), Vector3(w + 0.08, 0.035, 0.035))
+	for sx: float in [-1.0, 1.0]:
+		_member(_m.black, at + Vector3(sx * 0.5, h, 0), Vector3(at.x + sx * 0.5, SKY_H, at.z), 0.01, 0.01, Vector3.FORWARD)
+	for k in 2:
+		var yaw := k * PI
+		var n := Vector3(0, 0, 0.0075 if k == 0 else -0.0075)
+		for txt: Array in [["A", 2.45, 0.6, 0.011], ["A국제공항", 1.75, 0.2, 0.0055], ["환영합니다\nWELCOME", 0.75, 0.42, 0.0045]]:
+			var l := Geo.label(self, txt[0], at + Vector3(0, txt[1], 0) + n, yaw, 64, Color(0.72, 0.66, 0.6), txt[3], false, "print")
+			Geo.fit(l, w - 0.26, txt[2])
 
 
 ## The escalator pair from the gate lounge down into immigration, rising east along the north wall; stopped.
@@ -487,6 +642,19 @@ func _escalators() -> void:
 		var foot := Vector3(ESC_FOOT_X, 0, ESC_Z[i])
 		Escalator.build(self, foot, F2, 0.0, i == 1)
 		_under_escalator(foot, 0.0)
+	# (the lobby's: clad in pale dirty stone, their decks too, as in the picture)
+	var was: Dictionary = Escalator.mats
+	Escalator.mats = was.merged({"clad": _m.esc_stone, "steel_top": Mats.std(Color(0.47, 0.465, 0.44), 0.62), "tread": Color(0.42, 0.43, 0.44)}, true)
+	for i in 2:
+		var foot := Vector3(LOBBY_ESC_X[i], 0, LOBBY_ESC_FOOT_Z)
+		Escalator.build(self, foot, F2, PI / 2, i == 1)
+		_under_escalator(foot, PI / 2)
+	Escalator.mats = was
+	# the wide stone divider between them, black studs down it
+	var gap: float = LOBBY_ESC_X[1] - LOBBY_ESC_X[0] - ESC_HALF * 2.0
+	var mid := Vector3((LOBBY_ESC_X[0] + LOBBY_ESC_X[1]) * 0.5, 0, LOBBY_ESC_FOOT_Z)
+	Escalator.divider(self, mid, F2, PI / 2, gap * 0.5 - 0.002, _m.esc_stone, _m.black)
+	_under_escalator(mid, PI / 2)
 	_hang("입국 심사 · 수하물\nImmigration · Baggage Claim", Vector3(ESC_TOP_X + 2.6, F2 + 2.7, (ESC_Z[0] + ESC_Z[1]) * 0.5), PI / 2, HALL_H)
 
 
@@ -551,7 +719,7 @@ func _claim() -> void:
 	# carts: a nested row along the west wall, a few left about
 	for i in 6:
 		_cart(Vector3(X0 + 1.0, 0, 9.2 + i * 0.32), 0.0)
-	for p: Vector3 in [Vector3(-10.5, 0, 4.3), Vector3(-21.6, 0, 4.1)]:
+	for p: Vector3 in [Vector3(-9.4, 0, 4.3), Vector3(-21.6, 0, 4.1)]:
 		_cart(p, _rng.randf() * TAU)
 	# bags on the belts and on the floor beside them
 	for i in CAROUSELS.size():
@@ -559,7 +727,7 @@ func _claim() -> void:
 		for j in 3:
 			var t := _rng.randf_range(-3.8, 3.8)
 			_bag(Vector3(CAROUSEL_X + t, 0.4, cz + (1.2 if j % 2 == 0 else -1.2)), _rng.randf_range(-0.3, 0.3) + PI / 2, true)
-	for p: Vector3 in [Vector3(-11.2, 0, 3.4), Vector3(-19.8, 0, 9.9), Vector3(-7.9, 0, 10.6), Vector3(-17.2, 0, -1.6),
+	for p: Vector3 in [Vector3(-14.6, 0, 3.6), Vector3(-19.8, 0, 9.9), Vector3(-7.9, 0, 10.6), Vector3(-17.2, 0, -1.6),
 			Vector3(-12.6, 0, 9.4)]:
 		_bag(p, _rng.randf() * TAU, _rng.randf() < 0.5)
 
@@ -568,31 +736,18 @@ func _claim() -> void:
 # customs (세관 검사구역): the west block's east end; the green channel straight to the exit, the red one past the
 # inspection table and the X-ray; the exit's sliding doors jammed, one leaf stuck a little open
 func _customs() -> void:
-	var ez0 := CUSTOMS_EXIT_Z - EXIT_W * 0.5
-	var ez1 := CUSTOMS_EXIT_Z + EXIT_W * 0.5
-	var xd := WEST_X + 0.32
-	var lw := EXIT_W * 0.5 + 0.03
-	var bs := Basis(Vector3.UP, PI / 2)
-	for i in 2:
-		var z := ez0 + lw * 0.5 - 0.95 if i == 0 else ez1 - lw * 0.5
-		_bbox(_m.frame, Vector3(xd, 1.3, z), Vector3(lw, 2.6, 0.05), bs)
-		_box(_m.glass, Vector3(xd - 0.003, 1.32, z), Vector3(lw - 0.1, 2.44, 0.06), PI / 2)
-		_bbox(_m.steel, Vector3(xd + 0.04, 1.05, z + (0.5 if i == 0 else -0.5) * (lw - 0.2)), Vector3(0.03, 0.9, 0.03))
-	Geo.blocker(self, Vector3(xd, 1.3, ez1 - lw * 0.5), Vector3(0.12, 2.6, lw))
-	Geo.blocker(self, Vector3(xd, 1.3, (ez0 + ez0 + lw - 0.95) * 0.5), Vector3(0.12, 2.6, lw - 0.95))
-	_bbox(_m.steel_dark, Vector3(xd, 2.67, CUSTOMS_EXIT_Z), Vector3(0.14, 0.12, EXIT_W + 2.2))
+	# (its wall and jammed doors are gone since 2026-12-15: the west hall opens straight onto the lobby)
 	# inside: the channels, the table, the X-ray
-	_stanchions(Vector2(CUSTOMS_X0, CUSTOMS_EXIT_Z - 1.6), Vector2(WEST_X - 0.4, CUSTOMS_EXIT_Z - 1.6))
-	_stanchions(Vector2(CUSTOMS_X0, CUSTOMS_EXIT_Z + 1.6), Vector2(WEST_X - 0.4, CUSTOMS_EXIT_Z + 1.6))
-	_table(Vector3(-5.5, 0, 7.6))
+	_stanchions(Vector2(CUSTOMS_X0, CUSTOMS_EXIT_Z + 1.6), Vector2(WEST_X - 1.4, CUSTOMS_EXIT_Z + 1.6))
+	_table(Vector3(-6.1, 0, 7.6))
 	_xray(Vector3(-6.0, 0, 10.2))
 	_hang("신고 물품 없음\nNothing to Declare", Vector3(CUSTOMS_X0 + 0.3, 3.0, CUSTOMS_EXIT_Z), -PI / 2, UNDER, _m.green_sign)
 	_hang("신고 물품 있음\nGoods to Declare", Vector3(CUSTOMS_X0 + 0.3, 3.0, 8.4), -PI / 2, UNDER, _m.red_sign)
 	_hang("세관\nCustoms", Vector3(-5.4, 3.2, -0.4), -PI / 2, UNDER)
 	# an opened case on the table, its things spilt
-	_bag(Vector3(-5.7, 0.84, 7.6), 0.2, true)
+	_bag(Vector3(-6.3, 0.84, 7.6), 0.2, true)
 	for i in 5:
-		_bbox(_m.wood if i % 2 == 0 else _m.blank, Vector3(-4.9 + _rng.randf_range(-0.4, 0.4), 0.86, 7.6 + _rng.randf_range(-0.3, 0.3)),
+		_bbox(_m.wood if i % 2 == 0 else _m.blank, Vector3(-5.5 + _rng.randf_range(-0.35, 0.35), 0.86, 7.6 + _rng.randf_range(-0.3, 0.3)),
 			Vector3(0.28, 0.04, 0.2), Basis(Vector3.UP, _rng.randf() * TAU))
 
 
@@ -600,29 +755,34 @@ func _customs() -> void:
 # the arrivals lobby (도착 로비): the meeting rail round customs' doors, the information desk, seats for those who
 # waited, vending machines and a payphone by the glass, wayfinding boxes under the walkway, things left behind
 func _lobby() -> void:
-	for dz: float in [-2.4, 2.4]:
-		_rail(Vector2(WEST_X + 0.45, CUSTOMS_EXIT_Z + dz), Vector2(3.5, CUSTOMS_EXIT_Z + dz))
-	_plate("만남의 장소\nMeeting Point", Vector3(3.6, 2.2, CUSTOMS_EXIT_Z + 2.4), PI / 2, 0.0045, _m.fascia_dark, Color(0.78, 0.8, 0.8), "print", true, 0.04)
-	for x: float in [7.0, 14.5]:
+	for x: float in [7.7, 16.2]:
 		_seat_row(Vector3(x, 0, 8.4), 0.0, 7)
 		_seat_row(Vector3(x, 0, 7.6), PI, 7)
-	_seat_row(Vector3(9.5, 0, 10.9), 0.0, 5)
+	_seat_row(Vector3(5.2, 0, 10.9), 0.0, 5)
+	_seat_row(Vector3(-0.3, 0, -4.9), 0.0, 5)
+	# round the escalators' foot: a planter gone dry, a black bin, the cleaner's sign
+	_planter(Vector3(2.5, 0, 4.7), Vector3(1.0, 0.62, 2.6))
+	_box(_m.black, Vector3(2.3, 0.5, 2.2), Vector3(0.52, 1.0, 0.52), 0.0, true)
+	_box(_m.steel_dark, Vector3(2.3, 1.03, 2.2), Vector3(0.56, 0.06, 0.56))
+	_wet_sign(Vector3(-2.2, 0, 5.4), 1.15)
 	_vending(Vector3(20.6, 0, ZW - 0.55), PI, 0)
 	_vending(Vector3(21.8, 0, ZW - 0.55), PI, 1)
 	_payphone(Vector3(23.4, 0, ZW - 0.42), PI)
-	_wayfinding("택시 · 버스  Taxi · Bus", "↑", 9.0)
+	_wayfinding("택시 · 버스  Taxi · Bus", "↑", 10.0)
 	_wayfinding("엘리베이터 · 계단  Elevator · Stairs", "→", 18.0)
 	_wayfinding("분실물 센터  Lost & Found", "↑", BAY1_X0 + 0.5 * BAY)
 	# the airport's name high on the east wall
 	_box(_m.fascia_dark, Vector3(X1 - 0.05, 8.3, 3.0), Vector3(0.1, 1.5, 11.0))
 	var l := Geo.label(self, "A국제공항", Vector3(X1 - 0.102, 8.6, 3.0), -PI / 2, 64, Color(0.62, 0.63, 0.65), 0.024, false, "print")
 	Geo.fit(l, 10.0, 0.7)
-	var l2 := Geo.label(self, "A  INTERNATIONAL  AIRPORT", Vector3(X1 - 0.102, 7.95, 3.0), -PI / 2, 64, Color(0.45, 0.46, 0.48), 0.01, false, "print")
+	var l2 := Geo.label(self, "A  INTERNATIONAL  AIRPORT", Vector3(X1 - 0.102, 7.95, 3.0), -PI / 2, 64, Color(0.2, 0.72, 0.86), 0.01, false, "sign")
 	Geo.fit(l2, 10.0, 0.3)
+	var cy := Geo.omni(self, Vector3(X1 - 0.8, 7.7, 3.0), Color(0.2, 0.75, 0.9), 0.4, 5.0)
+	cy.light_specular = 0.2
 	# bins, bags left where people stood, a trolley on its own, the cleaner's cart
-	for p: Vector3 in [Vector3(2.4, 0, -4.6), Vector3(19.4, 0, 10.9), Vector3(-2.2, 0, 10.8), Vector3(16.6, 0, -4.6)]:
+	for p: Vector3 in [Vector3(8.6, 0, -4.9), Vector3(19.4, 0, 10.9), Vector3(-2.2, 0, 10.8), Vector3(16.6, 0, -4.6)]:
 		_bin(p)
-	for p: Vector3 in [Vector3(8.6, 0, 6.2), Vector3(1.6, 0, 9.4), Vector3(13.0, 0, -4.4), Vector3(18.8, 0, 6.6), Vector3(4.4, 0, 0.6)]:
+	for p: Vector3 in [Vector3(10.6, 0, 6.2), Vector3(0.4, 0, 9.4), Vector3(11.0, 0, -4.0), Vector3(19.6, 0, 6.4), Vector3(0.2, 0, -0.8)]:
 		_bag(p, _rng.randf() * TAU, _rng.randf() < 0.3)
 	_cart(Vector3(2.6, 0, 9.9), 2.2)
 	_cleaning_cart(Vector3(22.9, 0, 5.4), PI * 0.5)
@@ -643,13 +803,13 @@ func _wayfinding(text: String, arrow: String, x: float) -> void:
 	Geo.fit(l, w - 0.9, 0.3)
 
 
-## The arrivals board over customs' doors on the lobby side, facing east: dead, but for one row still lit.
+## The arrivals board on the lobby's east wall, under the 2F gallery: dead, but for one row still lit.
 const BOARD_ROW := ["02:17", "서해  SEOHAE", "SH 000", "0", "도착  ARRIVED"]
 
 
 func _board() -> void:
-	var T := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(WEST_X + 0.15, 0, CUSTOMS_EXIT_Z))
-	var yaw := PI / 2
+	var T := Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(X1, 0, 3.0))
+	var yaw := -PI / 2
 	var w := 5.6
 	var h := 1.45
 	var top := UNDER - 0.22
@@ -677,17 +837,15 @@ func _board() -> void:
 		_board_row.append(l)
 	var glow := Geo.omni(self, T * Vector3(0, y, 0.6), Color(1.0, 0.62, 0.2), 0.25, 2.5)
 	glow.light_specular = 0.0
-	for sx: float in [-1.0, 1.0]:
-		_member(_m.steel_dark, T * Vector3(sx * (w * 0.5 - 0.4), top + 0.06, 0.1), T * Vector3(sx * (w * 0.5 - 0.4), UNDER, 0.1), 0.04, 0.04, Vector3.FORWARD)
 
 
-## The world clocks on the same wall south of the board: five faces, every one stopped at 2:17.
+## The world clocks under the board: five faces, every one stopped at 2:17.
 func _clocks() -> void:
-	var T := Transform3D(Basis(Vector3.UP, PI / 2), Vector3(WEST_X + 0.15, 0, 9.2))
-	var yaw := PI / 2
+	var T := Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(X1, 0, 3.0))
+	var yaw := -PI / 2
 	var w := 4.6
 	var h := 0.62
-	var yc := 3.5
+	var yc := 2.88
 	_box(_m.fascia_dark, T * Vector3(0, yc, 0.05), Vector3(w + 0.16, h, 0.1), yaw)
 	var face := 0.101
 	var cities := ["서울 SEOUL", "도쿄 TOKYO", "방콕 BANGKOK", "런던 LONDON", "뉴욕 NEW YORK"]
@@ -722,13 +880,13 @@ func _gate_lounge() -> void:
 	_bbox(_m.black, dk + Vector3(-0.4, 1.1, 0.12), Vector3(0.04, 0.1, 0.04))
 	_bbox(_m.black, dk + Vector3(0.5, 1.1, 0.0), Vector3(0.3, 0.06, 0.24))
 	_plate("탑승구 3  GATE 3", dk + Vector3(0, 0.55, -0.362), PI, 0.004, _m.fascia_dark, Color(0.62, 0.64, 0.64), "print", false, 0.006)
-	for z: float in [7.2, 3.6]:
-		for x: float in [-21.2, -8.0]:
-			_seat_row(Vector3(x, F2, z), 0.0, 6)
-	for x: float in [-21.2, -8.0]:
-		_seat_row(Vector3(x, F2, 2.8), PI, 6)
+	for x: float in [-21.2, -9.2]:
+		var n := 6 if x < -15.0 else 4
+		_seat_row(Vector3(x, F2, 7.2), 0.0, n)
+		_seat_row(Vector3(x, F2, 3.6), 0.0, n)
+		_seat_row(Vector3(x, F2, 2.8), PI, n)
 	_hang("도착  Arrivals\n입국 심사  Immigration  ↑", Vector3(-12.0, F2 + 2.7, -4.0), 0.0, HALL_H)
-	for p: Vector3 in [Vector3(-14.6, F2, 3.2), Vector3(-4.6, F2, 7.4)]:
+	for p: Vector3 in [Vector3(-14.6, F2, 3.2), Vector3(-5.6, F2, 10.9)]:
 		_bin(p)
 	for p: Vector3 in [Vector3(-19.0, F2, 5.4), Vector3(-6.8, F2, 1.6), Vector3(-15.8, F2, -6.4), Vector3(-10.4, F2, 9.6)]:
 		_bag(p, _rng.randf() * TAU, _rng.randf() < 0.3)
@@ -739,10 +897,104 @@ func _gate_lounge() -> void:
 
 ## The 2F walkway along the lobby's north side: seats against the wall, the lift and the stairs' doors at its east end.
 func _walkway() -> void:
+	# the two signs still lit high on its wall
+	for e: Array in [["출발 · 탑승구   Departures · Gates", 0.6, Color(0.84, 0.9, 0.9), _m.board], ["탑승 마감   BOARDING CLOSED", 10.6, Color(1.0, 0.2, 0.14), _m.board]]:
+		_box(e[3], Vector3(e[1], F2 + 2.9, -ZW + 0.06), Vector3(4.6, 0.5, 0.12))
+		var l := Geo.label(self, e[0], Vector3(e[1], F2 + 2.9, -ZW + 0.1215), 0.0, 64, e[2], 0.0055, false, "sign")
+		Geo.fit(l, 4.2, 0.3)
+	var red := Geo.omni(self, Vector3(10.6, F2 + 2.7, -ZW + 0.9), Color(1.0, 0.16, 0.1), 0.35, 3.5)
+	red.light_specular = 0.1
 	for x: float in [4.0, 12.0]:
 		_seat_row(Vector3(x, F2, -11.0), 0.0, 6)
 	_bin(Vector3(8.0, F2, -11.4))
 	_bag(Vector3(16.5, F2, -11.2), 0.6)
+	# the galleries: wooden benches, planters, a bin
+	for b: Array in [[Vector3(-6.2, F2, 3.4), PI / 2], [Vector3(8.0, F2, 10.2), PI], [Vector3(15.8, F2, 10.2), PI], [Vector3(23.4, F2, 4.4), -PI / 2]]:
+		_wood_bench(b[0], b[1])
+	for p: Vector3 in [Vector3(-6.4, F2, -1.6), Vector3(0.0, F2, 10.9), Vector3(23.9, F2, -2.4)]:
+		_planter(p, Vector3(1.1, 0.6, 1.1), true)
+	_bin(Vector3(11.9, F2, 11.2))
+
+
+## A concrete planter (`size`) on the floor at `at`, its earth dry, what grew in it dead.
+func _planter(at: Vector3, size: Vector3, bush := false) -> void:
+	var t := 0.09
+	for s: float in [-1.0, 1.0]:
+		_box(_m.column_up, at + Vector3(s * (size.x - t) * 0.5, size.y * 0.5, 0), Vector3(t, size.y, size.z))
+		_box(_m.column_up, at + Vector3(0, size.y * 0.5, s * (size.z - t) * 0.5), Vector3(size.x - t * 2.0, size.y, t))
+	_box(Mats.std(Color(0.07, 0.055, 0.042), 0.95), at + Vector3(0, size.y - 0.1, 0), Vector3(size.x - t * 2.0, 0.04, size.z - t * 2.0))
+	Geo.blocker(self, at + Vector3(0, size.y * 0.5, 0), size)
+	if bush:
+		_bush(at + Vector3(0, size.y + 0.42, 0), 0.5)
+		_bush(at + Vector3(0.05, size.y + 1.05, -0.04), 0.3)
+		_member(_m.bench_wood, at + Vector3(0, size.y - 0.1, 0), at + Vector3(0.05, size.y + 1.0, -0.04), 0.05, 0.05, Vector3.FORWARD)
+		return
+	var stalk := Mats.std(Color(0.13, 0.1, 0.06), 0.9)
+	var leaf := Mats.std(Color(0.2, 0.17, 0.09), 0.85)
+	for k in 18:
+		var p := at + Vector3(_rng.randf_range(-0.3, 0.3), size.y - 0.08, _rng.randf_range(-0.5, 0.5) * (size.z - 0.4))
+		var lean := Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(0.45, 1.0), _rng.randf_range(-0.35, 0.35))
+		_member(stalk, p, p + lean, 0.014, 0.014, Vector3.FORWARD)
+		# what leaves are left hang from it, narrow and curled
+		for j in 7:
+			var q := p + lean * _rng.randf_range(0.3, 1.0)
+			var lb := Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, _rng.randf_range(0.7, 1.45))
+			var ll := _rng.randf_range(0.12, 0.26)
+			_bbox(leaf, q + lb * Vector3(0, 0, ll * 0.5), Vector3(_rng.randf_range(0.015, 0.035), 0.003, ll), lb)
+
+
+## A clipped ball of leaves, gone dark: a solid dark core under a skin of leaf cards.
+func _bush(at: Vector3, r: float) -> void:
+	Geo.sphere(self, at, r * 0.86, Mats.std(Color(0.018, 0.024, 0.014), 0.95))
+	var q := QuadMesh.new()
+	q.size = Vector2(0.075, 0.05)
+	var m := Mats.std(Color(0.07, 0.095, 0.045), 0.8).duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = roundi(2600.0 * r * r)
+	for k in mm.instance_count:
+		var n := Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()).normalized()
+		var bs := Basis.looking_at(n, Vector3.UP if absf(n.y) < 0.95 else Vector3.RIGHT) * Basis.from_euler(Vector3(_rng.randf_range(-0.9, 0.9), _rng.randf_range(-0.9, 0.9), _rng.randf() * TAU))
+		mm.set_instance_transform(k, Transform3D(bs, n * r * _rng.randf_range(0.84, 1.04)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	add_child(mi)
+	mi.position = at
+
+
+## A wooden bench on the 2F (the pictures'): slats on a black iron frame with arms; you sit facing `yaw`.
+func _wood_bench(at: Vector3, yaw: float) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	var w := 1.8
+	for sx: float in [-1.0, 1.0]:
+		var x := sx * (w * 0.5 - 0.06)
+		for z: float in [-0.24, 0.24]:
+			_bbox(_m.black, at + bs * Vector3(x, 0.32, z), Vector3(0.06, 0.64 if z > 0.0 else 0.64, 0.06), bs)
+		_bbox(_m.black, at + bs * Vector3(x, 0.4, 0), Vector3(0.05, 0.06, 0.5), bs)
+		_bbox(_m.black, at + bs * Vector3(x, 0.655, 0), Vector3(0.07, 0.04, 0.6), bs)
+		_member(_m.black, at + bs * Vector3(x, 0.4, -0.24), at + bs * Vector3(x, 0.92, -0.36), 0.05, 0.05, Vector3.FORWARD)
+	for k in 4:
+		_bbox(_m.bench_wood, at + bs * Vector3(0, 0.45, -0.19 + k * 0.135), Vector3(w, 0.04, 0.115), bs)
+	for k in 3:
+		_bbox(_m.bench_wood, at + bs * Vector3(0, 0.57 + k * 0.15, -0.25 - k * 0.035), Vector3(w, 0.12, 0.035), bs * Basis(Vector3.RIGHT, -0.22))
+	Geo.blocker(self, at + bs * Vector3(0, 0.45, -0.04), Vector3(w, 0.9, 0.62), yaw)
+
+
+## The cleaner's yellow A-board on the floor at `at`, facing `yaw`.
+func _wet_sign(at: Vector3, yaw: float) -> void:
+	var yel := Mats.std(Color(0.72, 0.58, 0.07), 0.55)
+	for s: float in [1.0, -1.0]:
+		var bs := Basis(Vector3.UP, yaw + (0.0 if s > 0.0 else PI)) * Basis(Vector3.RIGHT, -0.23)
+		var c := at + Basis(Vector3.UP, yaw) * Vector3(0, 0.4, s * 0.105)
+		_box(yel, c, Vector3(0.36, 0.8, 0.018)).basis = bs
+		for txt: Array in [["주의\nCAUTION", 0.17, 0.2, 0.0026], ["미끄럼 주의\nWET FLOOR", -0.1, 0.17, 0.0022]]:
+			var l := Geo.label(self, txt[0], c + bs * Vector3(0, txt[1], 0.0105), 0.0, 64, Color(0.07, 0.06, 0.05), txt[3], false, "print")
+			l.basis = bs
+			Geo.fit(l, 0.29, txt[2])
+	Geo.blocker(self, at + Vector3(0, 0.4, 0), Vector3(0.4, 0.8, 0.45), yaw)
 
 
 # --------------------------------------------------------------------------------------------
@@ -873,34 +1125,36 @@ func _lights() -> void:
 		fl.rotation = Vector3.ZERO
 		fl.light_volumetric_fog_energy = 0.0
 		fl.light_specular = 0.35
-	# the ceiling's and the 2F soffit's downlights: dead, but for a few still flickering
-	var lit := {Vector2(14.0, 3.0): 9.0, Vector2(-16.0, 3.0): 7.0, Vector2(12.0, -7.6): 3.0}
+	# the gate lounge's downlights (2F): dead
 	var x := X0 + 3.0
-	while x < X1:
+	while x < GALLERY_X:
 		for z: float in [-9.0, -3.0, 3.0, 9.0]:
-			_downlight(Vector3(x, HALL_H, z), lit.get(Vector2(x, z), 0.0))
+			_downlight(Vector3(x, HALL_H, z), 0.0)
 		x += 6.0
-	x = WEST_X + 3.0
-	while x < X1:
-		_downlight(Vector3(x, UNDER, -7.6), lit.get(Vector2(x, -7.6), 0.0))
-		x += 6.0
-	# the 1F's lay-in panels under the 2F (immigration, the claim, customs): one still flickering
-	for z: float in [-7.0, -2.0, 3.8, 9.6]:
-		for px: float in [-21.0, -15.0, -9.0, -5.0]:
-			_panel(Vector3(px, UNDER, z), 1.6 if px == -15.0 and z == 3.8 else 0.0)
+	# the 1F's rounded lamps on its low black ceiling: cold, some dead, some flickering
+	for p: Array in LAMPS_1F:
+		_lamp(Vector3(p[0], UNDER, p[1]), 7.0 if p[2] > 0 else 0.0, p[2] == 2)
+	# the galleries' small square ones
+	for p: Array in PANELS_2F:
+		_panel(Vector3(p[0], GAL_H, p[1]), 6.0 if p[2] > 0 else 0.0, p[2] == 2)
+	# the light lines along the 2F's edges, their wash
+	for q: Vector2 in [Vector2(0.2, WALK_Z + 0.7), Vector2(14.0, WALK_Z + 0.7), Vector2(WEST_X + 0.7, 0.5), Vector2(WELL_E - 0.7, -1.0),
+			Vector2(3.0, WELL_S - 0.7), Vector2(12.5, WELL_S - 0.7)]:
+		var o := Geo.omni(self, Vector3(q.x, F2 - 0.2, q.y), LIGHT, 0.45, 4.5)
+		o.light_specular = 0.1
+		o.light_volumetric_fog_energy = 0.4
 	# the emergency lights
-	for e: Array in [[Vector3(X1 - 0.15, 4.0, 1.0), -PI / 2], [Vector3(14.6, UNDER - 0.2, WALK_Z + 0.09), 0.0],
+	for e: Array in [[Vector3(X1 - 0.15, 4.0, -3.4), -PI / 2], [Vector3(14.6, UNDER - 0.2, WALK_Z + 0.09), 0.0],
 			[Vector3(X0 + 0.15, 3.9, 4.0), PI / 2], [Vector3(WEST_X - 0.16, 3.9, -9.6), -PI / 2],
 			[Vector3(-8.0, F2 + 3.3, -ZW + 0.15), 0.0], [Vector3(X0 + 0.15, F2 + 3.3, 4.0), PI / 2],
 			[Vector3(16.0, F2 + 3.1, -ZW + 0.15), 0.0], [Vector3(-15.0, 3.6, -ZW + 0.15), 0.0],
-			[Vector3(WEST_X - 0.16, 3.6, 9.5), -PI / 2], [Vector3(-20.0, F2 + 3.3, -ZW + 0.15), 0.0],
+			[Vector3(-20.0, F2 + 3.3, -ZW + 0.15), 0.0],
 			[Vector3(X0 + 0.15, 3.9, -4.0), PI / 2], [Vector3(X1 - 0.15, F2 + 3.1, -9.0), -PI / 2]]:
 		_emergency(e[0], e[1])
 	# the exit signs: over the taxi / bus exit, the stairs' doors, customs' way out, the escalators down
 	_exit_sign(Vector3(BAY1_X0 + 2.5 * BAY, 4.45, -FRONT_Z + 0.04), 0.0)
 	for yb: float in [0.0, F2]:
 		_exit_sign(Vector3(X1 - 0.08, yb + StairCore.DOOR_H + 0.4, STAIR_Z), -PI / 2)
-	_exit_sign(Vector3(WEST_X - 0.18, 2.95, CUSTOMS_EXIT_Z), -PI / 2)
 
 
 ## A downlight in a ceiling at `at`: dead (energy 0) or still on and flickering.
@@ -926,18 +1180,62 @@ func _downlight(at: Vector3, energy: float) -> void:
 	_flick.append({"light": l, "base": energy, "mat": mat, "emi": 3.0, "level": 1.0, "next": 0.0})
 
 
-## A lay-in fluorescent panel under the 2F at `at`: dead, or still on and flickering.
-func _panel(at: Vector3, energy: float) -> void:
-	var mat: Material = _m.dead
-	if energy > 0.0:
-		mat = (_m.fixture as StandardMaterial3D).duplicate()
-	_box(mat, at + Vector3(0, -0.02, 0), Vector3(2.0, 0.03, 0.6))
-	_bbox(_m.frame, at + Vector3(0, -0.012, 0), Vector3(2.1, 0.025, 0.7))
+## The 1F's lamps: [x, z, 0 dead / 1 lit / 2 flickering]; the last row is under the 2F walkway.
+const LAMPS_1F := [[-22.0, -6.4, 0], [-14.8, -6.4, 1], [-7.6, -6.4, 0], [-22.0, -0.6, 1], [-14.8, -0.6, 0], [-7.6, -0.6, 1],
+	[-22.0, 4.6, 0], [-14.8, 4.6, 2], [-7.6, 4.6, 1], [-22.0, 9.6, 1], [-14.8, 9.6, 1], [-7.6, 9.6, 0],
+	[-0.4, -7.9, 1], [5.6, -7.9, 0], [9.6, -7.9, 1], [15.8, -7.9, 2], [22.6, -8.6, 1],
+	[-0.6, 9.9, 1], [7.6, 9.9, 0], [15.8, 9.9, 1], [22.6, 9.4, 0], [22.6, 3.4, 1], [22.6, -2.6, 0]]
+## The 2F galleries' square ones: [x, z, 0 / 1 / 2].
+const PANELS_2F := [[0.0, -9.4, 1], [5.6, -9.4, 1], [11.2, -9.4, 0], [16.8, -9.4, 1], [22.4, -9.4, 1],
+	[-5.4, -9.4, 0], [-5.4, -3.2, 1], [-5.4, 3.4, 0], [-5.4, 9.6, 1], [1.2, 9.9, 0], [7.6, 9.9, 1], [14.0, 9.9, 0], [20.4, 9.9, 2],
+	[22.4, 4.6, 0], [22.4, -1.6, 1]]
+
+
+## The pool a lit ceiling lamp throws: a wide soft spot straight down.
+func _pool(at: Vector3, energy: float, angle: float) -> SpotLight3D:
+	var l := SpotLight3D.new()
+	l.light_color = LIGHT
+	l.light_energy = energy
+	l.spot_range = (at.y if at.y < F2 else at.y - F2) + 2.5
+	l.spot_angle = angle
+	l.spot_attenuation = 0.9
+	l.spot_angle_attenuation = 1.4
+	l.light_specular = 0.5
+	l.light_volumetric_fog_energy = 1.1
+	add_child(l)
+	l.position = at + Vector3(0, -0.12, 0)
+	l.rotation.x = -PI / 2
+	# what the floor throws back: the columns' faces, the ceiling round the lamp
+	var o := Geo.omni(self, at + Vector3(0, -1.6, 0), LIGHT, 0.75 if at.y < F2 else 0.6, 7.5 if at.y < F2 else 6.0)
+	o.light_specular = 0.0
+	o.light_volumetric_fog_energy = 0.9
+	l.set_meta("bounce", o)
+	return l
+
+
+## A long rounded lamp on the low black ceiling at `at` (the picture's): a white casing, its diffuser lit or dead.
+func _lamp(at: Vector3, energy: float, flicker := false) -> void:
+	var mat: Material = _m.dead if energy <= 0.0 else ((_m.fixture as StandardMaterial3D).duplicate() if flicker else _m.fixture)
+	var c := Vector2(at.x, at.z)
+	_prism(_stadium(c, 0.72, 0.3, 8), at.y - 0.09, at.y, null, _m.frame, _m.frame)
+	_prism(_stadium(c, 0.66, 0.24, 8), at.y - 0.11, at.y - 0.085, null, mat, mat)
 	if energy <= 0.0:
 		return
-	var l := Geo.area_light(self, at + Vector3(0, -0.05, 0), Vector2(1.9, 0.5), Color(0.86, 0.95, 0.92), energy, 8.0)
-	l.light_volumetric_fog_energy = 1.0
-	_flick.append({"light": l, "base": energy, "mat": mat, "emi": 3.0, "level": 1.0, "next": 0.0})
+	var l := _pool(at, energy, 68.0)
+	if flicker:
+		_flick.append({"light": l, "base": energy, "mat": mat, "emi": 3.0, "level": 1.0, "next": 0.0})
+
+
+## A square panel in the high ceiling at `at`: lit, flickering or dead.
+func _panel(at: Vector3, energy: float, flicker := false) -> void:
+	var mat: Material = _m.dead if energy <= 0.0 else ((_m.fixture as StandardMaterial3D).duplicate() if flicker else _m.fixture)
+	_box(_m.frame, at + Vector3(0, -0.012, 0), Vector3(0.94, 0.024, 0.94))
+	_box(mat, at + Vector3(0, -0.02, 0), Vector3(0.86, 0.024, 0.86))
+	if energy <= 0.0:
+		return
+	var l := _pool(at, energy, 52.0)
+	if flicker:
+		_flick.append({"light": l, "base": energy, "mat": mat, "emi": 3.0, "level": 1.0, "next": 0.0})
 
 
 ## An emergency light on a wall at `at`, facing `yaw` (0 = +Z): a white box with two lamp heads, its pool of light.
@@ -971,7 +1269,8 @@ func _exit_sign(at: Vector3, yaw: float) -> void:
 ## Fog: lying on both floors inside, thick outside the glass.
 func _fog() -> void:
 	for r: Array in [[Rect2(X0, -ZW, X1 - X0, 2.0 * ZW), 0.0, 0.16], [Rect2(X0, -ZW, WEST_X - X0, 2.0 * ZW), F2, 0.11],
-			[Rect2(WEST_X, -ZW, X1 - WEST_X, WALK_Z + ZW), F2, 0.11]]:
+			[Rect2(WEST_X, -ZW, X1 - WEST_X, WALK_Z + ZW), F2, 0.11], [Rect2(WEST_X, WELL_S, X1 - WEST_X, ZW - WELL_S), F2, 0.08],
+			[Rect2(WELL_E, WALK_Z, X1 - WELL_E, WELL_S - WALK_Z), F2, 0.08]]:
 		var rect: Rect2 = r[0]
 		var fv := FogVolume.new()
 		fv.size = Vector3(rect.size.x, 2.6, rect.size.y)
@@ -1633,7 +1932,7 @@ func _info_desk() -> void:
 	_bbox(_m.black, Vector3(c.x - 0.4, 0.46, c.y - 1.15), Vector3(0.48, 0.07, 0.46))
 	_bbox(_m.black, Vector3(c.x - 0.4, 0.22, c.y - 1.15), Vector3(0.05, 0.44, 0.05))
 	# the pylon
-	var py := Vector3(c.x + 3.6, 0, c.y + 2.2)
+	var py := Vector3(c.x - 3.7, 0, c.y + 2.2)
 	_box(_m.steel_dark, py + Vector3(0, 1.4, 0), Vector3(0.36, 2.8, 0.36), 0.0, true)
 	_box(_m.blue_sign, py + Vector3(0, 3.1, 0), Vector3(0.62, 0.62, 0.62))
 	for i in 4:
@@ -1657,25 +1956,23 @@ func _under_escalator(foot: Vector3, yaw: float) -> void:
 	b.rotation = Vector3(0, yaw, a)
 
 
-## A frameless glass balustrade on the 2F from a to b: a stainless base shoe, a pane, a round handrail on top with
-## clamps; solid to walk into.
+## A glass balustrade on the 2F from a to b, black-framed (the pictures'): posts every 1.5 m, a flat rail along the top
+## and a thinner one at the foot, panes between; solid to walk into.
 func _balustrade(a: Vector2, b: Vector2) -> void:
 	var ln := a.distance_to(b)
 	var c := (a + b) * 0.5
 	var d := b - a
 	var ry := atan2(-d.y, d.x)
 	var bs := Basis(Vector3.UP, ry)
-	_bbox(_m.rail, Vector3(c.x, F2 + 0.06, c.y), Vector3(ln, 0.12, 0.09), bs)
+	_bbox(_m.black, Vector3(c.x, F2 + RAIL_H - 0.03, c.y), Vector3(ln + 0.07, 0.06, 0.07), bs)
+	_bbox(_m.black, Vector3(c.x, F2 + 0.09, c.y), Vector3(ln, 0.05, 0.045), bs)
 	var n := maxi(1, roundi(ln / 1.5))
+	for k in n + 1:
+		var q := a.lerp(b, float(k) / n)
+		_bbox(_m.black, Vector3(q.x, F2 + (RAIL_H - 0.06) * 0.5, q.y), Vector3(0.05, RAIL_H - 0.06, 0.05), bs)
 	for k in n:
 		var p := a.lerp(b, (k + 0.5) / n)
-		var q := a.lerp(b, float(k) / n)
-		_box(_m.glass, Vector3(p.x, F2 + (0.12 + RAIL_H - 0.03) * 0.5, p.y), Vector3(ln / n - 0.012, RAIL_H - 0.15, 0.016), ry)
-		if k > 0:
-			_bbox(_m.rail, Vector3(q.x, F2 + RAIL_H - 0.06, q.y), Vector3(0.03, 0.08, 0.05), bs)
-	_pipe(_m.rail, Vector3(a.x, F2 + RAIL_H, a.y), Vector3(b.x, F2 + RAIL_H, b.y), 0.024)
-	for e: Vector2 in [a, b]:
-		Geo.sphere(self, Vector3(e.x, F2 + RAIL_H, e.y), 0.024, _m.rail)
+		_box(_m.glass, Vector3(p.x, F2 + (0.115 + RAIL_H - 0.06) * 0.5, p.y), Vector3(ln / n - 0.05, RAIL_H - 0.175, 0.014), ry)
 	Geo.blocker(self, Vector3(c.x, F2 + 0.7, c.y), Vector3(ln, 1.4, 0.1), ry)
 
 

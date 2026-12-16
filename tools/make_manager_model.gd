@@ -4,7 +4,8 @@ extends SceneTree
 ## body (PlayerBody: "security guard 3d model.zip").
 ##   godot --headless --path . --script res://tools/make_manager_model.gd -- <fbx> [triangles, 80000] [name, manager] [bones]
 ##   godot --headless --path . --import      (then set the .jpg imports to VRAM + mipmaps, the normal map as one)
-## `bones` = whose joint table it is skinned to: manager (ManagerModel.BONES, the default) or guard (ManagerModel.PLAYER.bones, the player's body);
+## `bones` = whose joint table it is skinned to: manager (ManagerModel.BONES, the default) guard (ManagerModel.PLAYER.bones, the
+## player's body) or zombie (ManagerModel.ZOMBIE.bones, the thing on B1);
 ## `measure` prints, per 2 cm of height, the runs of vertices across x (with their depth) instead — read the joints off
 ## that (the crotch where the legs part, the knees and ankles where a leg narrows, the shoulders where the arms leave the
 ## chest, the fingertips at the arms' lowest point) into a new table: a mesh only fits the joints it was skinned to.
@@ -25,8 +26,9 @@ func _init() -> void:
 	var target := int(args[1]) if args.size() > 1 else 80000
 	var nm_out: String = args[2] if args.size() > 2 else "manager"
 	var which: String = args[3] if args.size() > 3 else "manager"
-	var table: Array = ManagerModel.PLAYER.bones if which == "guard" else ManagerModel.BONES
+	var table: Array = {"guard": ManagerModel.PLAYER.bones, "zombie": ManagerModel.ZOMBIE.bones}.get(which, ManagerModel.BONES)
 	var crotch: float = table[7][2].y - 0.06            # below it (off the middle) a vertex belongs to its leg only
+	var hand_x := (absf(table[4][3].x) + absf(table[7][3].x)) * 0.5      # (between the knee and the wrist)
 	var hip0: Vector3 = table[0][2] + Vector3(-0.07, -0.03, 0)
 	var hip1: Vector3 = table[0][2] + Vector3(0.07, -0.03, 0)
 	var doc := FBXDocument.new()
@@ -113,12 +115,17 @@ func _init() -> void:
 		var v := np[vi]
 		var d := PackedFloat32Array()
 		d.resize(nb)
-		var leg_only := v.y < crotch and absf(v.x) > 0.015
+		# (out past the legs a hand hangs lower than the crotch: it belongs to its own arm only)
+		var hand: bool = v.y < crotch and v.y > table[7][3].y and absf(v.x) > hand_x
+		var leg_only: bool = v.y < crotch and absf(v.x) > 0.015 and not hand
 		var near := -1
 		for i in nb:
 			var b: Array = table[i]
 			var nm: String = b[0]
-			if leg_only and not (nm.begins_with("thigh") or nm.begins_with("shin")):
+			if hand and nm != ("fore_l" if v.x < 0.0 else "fore_r"):
+				d[i] = INF
+				continue
+			if leg_only and not (nm.begins_with("thigh") or nm.begins_with("shin") or nm.begins_with("foot")):
 				d[i] = INF
 				continue
 			if leg_only and nm.ends_with("_l") != (v.x < 0.0):

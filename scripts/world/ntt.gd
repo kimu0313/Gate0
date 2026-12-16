@@ -6,17 +6,21 @@ extends Node3D
 ## backpack for hips, an upright hard case for a chest, long soft bags for arms with bunches of torn tags for hands, a
 ## round toiletry bag for a head with a luggage tag across its face, torn tags hanging off it everywhere.
 ##
-## While it is seen — any of its feet, chest or head on screen with nothing solid between it and the eye, and no
-## document or keypad covering the screen — it does not move at all. Unseen it walks the room's floor (BagStore.grid)
-## straight for you at SPEED, and every time it sets off it takes a new pose, so each look finds it nearer and standing
-## differently. Within CATCH of you, unseen: `caught`. When it comes to a stop under your eyes after moving, the bags
-## settle (a soft thump) — what you hear when you turn round.
+## While it is seen — any of its feet, chest or head on screen with nothing solid (glass and railings do not count)
+## between it and the eye — it does not move at all. Unseen it makes for you at SPEED, and every time it sets off it takes
+## a new pose, so each look finds it nearer and standing differently. It goes anywhere on B1 you can (user, 2026-12-15:
+## "걔는 거기서만 있게하지말고 플레이어가 안에 들어왔으면 그 지하1층 전체 다 돌아다닐 수 있게"): `nav` is the whole floor with its
+## stairs, decks and rooms, and a shut door (`doors`) only holds it DOOR_T. With `keep` it comes no nearer than that and
+## catches nobody (it stands there and watches); else within CATCH of you, unseen: `caught`. While a paper or a keypad
+## has the screen it waits. When it comes to a stop under your eyes after moving, the bags settle (a soft thump) — what
+## you hear when you turn round.
 
 signal caught
 
 const SPEED := 2.3               # m/s, while unseen
 const CATCH := 1.05              # how near it gets you (unseen)
 const REPATH := 0.35             # s between path updates
+const DOOR_T := 2.4              # s a shut door holds it
 const POSES := ["stand", "reach", "lean", "crooked", "crouch", "reach", "crooked"]
 ## A heartbeat while you are near it (user: "ett와 플레이어가 가까이에 있을때는 이 소리가 나게 해줘", with
 ## freesound_community-human-heartbeat-60-bpm-87143.mp3): in your own chest, not placed in the room — silent beyond
@@ -30,6 +34,9 @@ const HEART_QUIET_DB := -30.0
 const HEART_PITCH := 1.22
 
 var store: BagStore
+var nav: HallNav                 # where it can walk
+var doors: Array = []            # ... and the doors on its way (ArchiveRoom.set_open's)
+var keep := 0.0                  # it comes no nearer than this (0: it comes for you)
 var active := false              # hunting
 var armed := false               # waiting to be seen once before it hunts (BaggageStory: the reveal)
 var lens := false                # a copy only cameras see (the old camera's photos)
@@ -40,6 +47,9 @@ var _path := PackedVector3Array()
 var _path_t := 0.0
 var _moving := false
 var _moved := 0.0                # how far since it was last seen
+var _door: Dictionary = {}
+var _door_t := 0.0
+var _mask := -1
 var _rustle: AudioStreamPlayer3D
 var _heart: AudioStreamPlayer
 var _heart_k := 0.0               # 0 silent .. 1 right on you (eased)
@@ -229,9 +239,9 @@ func pose(kind: String, jitter := 0.0) -> void:
 
 
 # --------------------------------------------------------------------------------------------
-## Is it seen by `cam` (on screen, nothing solid in between)? `covered`: the screen is covered (a document, the keypad).
-func is_seen(cam: Camera3D, covered: bool) -> bool:
-	if cam == null or covered:
+## Is it seen by `cam` (on screen, nothing solid in between; what carries the meta "see_through" is not solid)?
+func is_seen(cam: Camera3D) -> bool:
+	if cam == null:
 		return false
 	var vp := cam.get_viewport().get_visible_rect().grow(-6.0)
 	var space := get_world_3d().direct_space_state
@@ -243,38 +253,67 @@ func is_seen(cam: Camera3D, covered: bool) -> bool:
 		if not vp.has_point(cam.unproject_position(p)):
 			continue
 		var q := PhysicsRayQueryParameters3D.create(cam.global_position, p, Geo.LAYER_WORLD)
+		var out: Array[RID] = []
 		if body:
-			q.exclude = [body.get_rid()]
-		if space.intersect_ray(q).is_empty():
-			return true
+			out.append(body.get_rid())
+		for k in 5:
+			q.exclude = out
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				return true
+			if not (hit.collider as Object).has_meta("see_through"):
+				break
+			out.append(hit.rid)
 	return false
+
+
+## How far off you are over the floor.
+func distance() -> float:
+	return Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
+
+
+## What lights it: the storage room is sealed (Geo.VIS_SEALED), the rest of B1 is not.
+func _layers() -> void:
+	var m := Geo.VIS_SEALED if BagStore.in_room(store.to_local(global_position)) else 1
+	if m != _mask:
+		_mask = m
+		_set_layers(m)
 
 
 func _physics_process(dt: float) -> void:
 	if lens or player == null or not is_inside_tree():
 		return
+	_layers()
 	if not active and not armed:
 		_stop_sound()
 		return
-	var cam := get_viewport().get_camera_3d()
-	var covered := Game.paused_by_ui
-	seen = is_seen(cam, covered)
+	seen = is_seen(get_viewport().get_camera_3d())
 	if armed:
 		_arm_t += dt
 		if seen or _arm_t > 7.0:
 			armed = false
 			active = true
 		return
-	if blocked_by.is_valid() and blocked_by.call():
-		_halt()
-		return
-	if seen:
+	if seen or Game.paused_by_ui or not player.controls_enabled or nav == null or not nav.ready or (blocked_by.is_valid() and blocked_by.call()):
 		_halt()
 		return
 	# unseen: on its way
-	var me := store.to_local(global_position)
-	var you := store.to_local(player.global_position)
-	if not BagStore.in_room(you):
+	var you := player.global_position
+	if keep > 0.0 and distance() < keep + (0.0 if _moving else 1.0) and absf(you.y - global_position.y) < 1.5:
+		_halt()
+		return
+	if _catches():
+		return
+	_path_t -= dt
+	if _path_t <= 0.0 or _path.is_empty():
+		_path_t = REPATH
+		_path = nav.path(global_position, you)
+	while not _path.is_empty() and Vector2(_path[0].x - global_position.x, _path[0].z - global_position.z).length() < 0.1:
+		_path.remove_at(0)
+	if _path.is_empty() and (distance() > 1.5 or absf(you.y - global_position.y) > 1.0):
+		_halt()                                           # (nowhere nearer to go)
+		return
+	if _at_door(dt):
 		_halt()
 		return
 	if not _moving:
@@ -284,35 +323,78 @@ func _physics_process(dt: float) -> void:
 			if not _rustle.playing:
 				_rustle.play(randf() * 3.0)
 			_rustle.volume_db = -8.0
-	_path_t -= dt
-	if _path_t <= 0.0 or _path.is_empty():
-		_path_t = REPATH
-		_path = store.path(me, you)
-		if _path.size() > 0:
-			_path.remove_at(0)
-	var flat := Vector2(you.x - me.x, you.z - me.z)
-	if flat.length() < CATCH:
-		_halt()
-		active = false
-		_heart_cut = true
-		if _heart:
-			_heart.stop()
-		caught.emit()
-		return
-	var step := SPEED * dt
-	var target := you if _path.is_empty() or flat.length() < 1.6 else _path[0]
-	var dir := Vector3(target.x - me.x, 0, target.z - me.z)
-	if dir.length() < 0.12 and not _path.is_empty():
-		_path.remove_at(0)
-		return
-	var mv := dir.normalized() * minf(step, dir.length())
-	me += mv
+	var target := you if _path.is_empty() else _path[0]
+	var dir := Vector3(target.x - global_position.x, 0, target.z - global_position.z)
+	var mv := dir.normalized() * minf(SPEED * dt, dir.length())
 	_moved += mv.length()
-	global_position = store.to_global(Vector3(me.x, 0, me.z))
+	var to := global_position + mv
+	to.y = _floor_at(to, target.y)
+	global_position = to
 	# it faces you
-	var look := Vector3(you.x - me.x, 0, you.z - me.z)
+	var look := Vector3(you.x - to.x, 0, you.z - to.z)
 	if look.length() > 0.05:
-		rotation.y = atan2(look.x, look.z)
+		global_rotation.y = atan2(look.x, look.z)
+
+
+## Unseen, right on you, with nothing in between.
+func _catches() -> bool:
+	var you := player.global_position
+	if keep > 0.0 or distance() > CATCH or absf(you.y - global_position.y) > 1.2:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.2, 0), you + Vector3(0, 1.0, 0), Geo.LAYER_WORLD)
+	q.exclude = [body.get_rid(), player.get_rid()]
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		return false
+	_halt()
+	active = false
+	_heart_cut = true
+	if _heart:
+		_heart.stop()
+	caught.emit()
+	return true
+
+
+## The floor under `p` (its height): what a ray finds near where it stands, else the path's own.
+func _floor_at(p: Vector3, path_y: float) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, global_position.y + 0.55, p.z), Vector3(p.x, global_position.y - 0.7, p.z), Geo.LAYER_WORLD)
+	q.exclude = [body.get_rid(), player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.position.y if not hit.is_empty() else path_y
+
+
+## A shut door in its way: it leans on it, knocks, and after a while the door gives. True while it stands there. (A
+## door's root has its way through along its X, its width along its Z.)
+func _at_door(dt: float) -> bool:
+	for dr: Dictionary in doors:
+		if bool(dr.open):
+			continue
+		var root := dr.root as Node3D
+		var inv := root.global_transform.affine_inverse()
+		var a := inv * global_position
+		if absf(a.x) > 0.62 or absf(a.z) > 0.8 or absf(a.y) > 1.2:
+			continue
+		var through := false                          # (does its way go through it?)
+		for i in mini(_path.size(), 6):
+			var b := inv * _path[i]
+			if signf(b.x) != signf(a.x) and absf(b.x) > 0.02:
+				through = absf(b.z) < 1.6
+				break
+		if not through:
+			continue
+		if _door != dr:
+			_door = dr
+			_door_t = 0.0
+		var was := _door_t
+		_door_t += dt
+		for blow: float in [0.4, 1.5]:
+			if was < blow and _door_t >= blow:
+				Terminal.current.rattle(dr)
+				Snd.play_at("bag_settle_%d" % _rng.randi_range(1, 3), root.global_position + Vector3(0, 0.9, 0), 0.0, 0.7, 6.0, 40.0)
+		if _door_t < DOOR_T:
+			return true
+		_door = {}
+		ArchiveRoom.set_open(dr, true)
+	return false
 
 
 func _process(dt: float) -> void:
@@ -320,8 +402,9 @@ func _process(dt: float) -> void:
 		return
 	var want := 0.0
 	if not _heart_cut and is_visible_in_tree() and (active or armed or BagStore.in_room(store.to_local(player.global_position))):
-		var dist := Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
-		want = clampf((HEART_FAR - dist) / (HEART_FAR - HEART_NEAR), 0.0, 1.0)
+		want = clampf((HEART_FAR - distance()) / (HEART_FAR - HEART_NEAR), 0.0, 1.0)
+		if keep > 0.0 or absf(player.global_position.y - global_position.y) > 2.0:
+			want *= 0.55
 	_heart_k = move_toward(_heart_k, want, dt * (1.5 if want > _heart_k else 0.6))
 	if _heart_k <= 0.001:
 		if _heart and _heart.playing:

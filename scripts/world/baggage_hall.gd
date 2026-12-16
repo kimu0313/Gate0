@@ -1,39 +1,33 @@
 class_name BaggageHall
 extends Node3D
-## B1: the baggage handling hall (수하물 분류장) under the terminal, after the user's picture (2026-12-03: "지하1층에
-## 넓은 수하물 분류장 이 이미지 같이 공간 만들어줘. 복잡하고 넓어야해", "이미지랑 똑같게 만들어줘"): a dark concrete hall
-## 52 x 58 m and 9 m high, reached by the lift (its B1 landing in the south wall). From in front of the lift (EYE: the
-## picture's view, Terminal.SKETCH_SHOTS bhs_ref) a wet concrete aisle between worn yellow lines runs north to the far
-## wall. On its left a chain-link cage, a concrete column stencilled BHS / Baggage Handling System, grey control
-## cabinets with orange displays and buttons, a workbench with a mug and papers, a yellow stand, a hazard-striped post.
-## On its right four long conveyor lines run the hall's length, wall to wall (the middle of the hall is after the
-## user's rusting-plant photo, 2026-12-10: see below); past them a steel mezzanine with rusting railings and a
-## stair, a catwalk crosses the back, and the ceiling is beams, a red pipe, cable trays, big pipes and twin-tube
-## fittings on rods (some dead). Wider round it: working areas (BhsZones), roller shutters in the far wall. Built far
-## below everything else (ORIGIN) in its own coordinates (north = -Z); its lights are its own (Terminal strips the
-## sealed lift car out of them).
-## The conveyors are four whole lines (BhsLine, see _lines; 2026-12-03, user: "컨베이어 벨트가 뚝뚝 끊어져 있는
-## 느낌 … 처음부터 끝까지 각각 연결 … 각각 작동시킬수 있는 장치도"; 2026-12-09: "이런식으로 길게 3-4개씩"): each runs
-## from a hole in the south wall to one in the north wall, and a local control station on the aisle's edge starts and
-## stops it.
-## The look and the middle of the hall after the user's photo of a rusting conveyor plant (2026-12-10: "이런 색감과
-## 이런 텍스처, 이런 느낌으로 해줘. 배치도 이렇게 바꿔주고"): from the stairs' door (PHOTO_EYE, Terminal.SKETCH_SHOTS
-## bhs_rust) a wet concrete aisle runs north between the lines to a dark door in the far wall; on the left the two
-## west lines climb away from you under a grated catwalk, on the right the east lines run low into a rusting hopper
-## (the screening machine) under a higher catwalk; a stair tower stands in the aisle with a flight up to the right
-## catwalk; big rusted pipes along both sides, bare tubes under the catwalks, orange beacons, steam. Teal shadows,
-## cold light, rust everywhere (_hall_env, _mats).
+## B1: the baggage handling hall (수하물 분류장) under the terminal. Built far below everything else (ORIGIN) in its own
+## coordinates (north = -Z); its lights are its own (Terminal strips the sealed lift car out of them).
+## RE-LAID ROUND THE CONTROL ROOM (2026-12-14, user: "지금 지하1층 루프는 좋은데 공간도 너무 넓고 공간 분리가 안되어있는거
+## 같아. 동선도 복잡하고"; the user chose the plan "관제실을 가운데 두고 공간을 방으로 나눕니다"): 32 x 32 m, the same
+## story loop in rooms you can tell apart, the lines never in your way.
+##   South band (z SOUTH..0), entered from the lift and the stairs' door in the south wall:
+##     - 입구 로비 (LOBBY): low (LOBBY_H) under the 2F deck (DECK); a wide opening in its north wall onto the sorting
+##       floor; the stair up to the deck along its east side.
+##     - 2층 라인 데스크: on the deck's north edge, the four lines' control panels (STATIONS), looking out over the
+##       sorting floor.
+##     - 수하물 관제실 (BhsZones.CONTROL) west of the lobby: a door into the lobby and one north onto the sorting floor.
+##     - 동력반실 (MCC_ROOM) east of the lobby: the MCC lineup on its east wall, its door from the lobby.
+##     - the storage room (BagStore) behind the west wall, its door at BagStore.DOOR_Z.
+##   The sorting floor (z Z0..SOUTH): the four lines come in high through the far (north) wall, come down (FALL) to
+##   working height, the east pair through the screening machine (EDS-2), the west pair through the tag reader (ATR),
+##   turn (TURN_Z) and run out through the side walls past their scan stations. You walk along the strip between the
+##   south band and the side runs, and up the aisle (WALK) between the pairs to the far door; behind the side runs are
+##   the problem-bag area (north-west) and the handlers' corner (north-east), reached under the lines' high run.
+## The look: rust, wet concrete, smoke, a dim factory's fluorescent light (_hall_env, _mats, _factory_light).
 
 const ORIGIN := Vector3(-160, -360, 120)
-const X0 := -14.0          # the west wall's inner face (2026-12-12: was -26; the empty west strip cut away, the storage room
-                           # is behind this wall again)
-const X1 := 26.0
-const Z0 := -45.725        # the far (north) wall's inner face, the north row of columns (z -45.3) against it like the west
-                           # row (2026-12-12: was -58, then -48; the empty strips cut away, the workshop and the far deck's
-                           # screening booth now back onto this wall)
+const X0 := -14.0          # the west wall's inner face (the storage room is behind it)
+const X1 := 18.0           # the east wall's (2026-12-14: was 26)
+const Z0 := -32.0          # the far (north) wall's inner face (2026-12-14: was -45.725)
 const Z1 := 0.0            # the south wall's inner face (the lift)
-## The stairs' door in the south wall, east of the lift (where a shut service door was): the hall's side of the
-## stairwell's B1 door (StairCore.doorway) — the way down from 4F by the stairs comes in here, straight off the stairs.
+const SOUTH := -10.6       # the south band's north face: the control room, the lobby and the MCC room south of it
+## The stairs' door in the south wall, east of the lift: the hall's side of the stairwell's B1 door
+## (StairCore.doorway) — the way down from 4F by the stairs comes in here, straight off the stairs.
 const STAIR_DOOR_X := 4.6
 const VENT_X := -7.45        # the control room's vent, low in the south wall (its middle; 2026-12-12: B1 is left by it)
 const VENT_W := 1.0
@@ -43,62 +37,72 @@ const SHAFT := 1.5           # the shaft at its end (square), going up into the 
 const SHAFT_H := 11.0
 const HT := 7.8            # the slab's underside
 const WALL_T := 0.3
-const EYE := Vector3(0, 1.65, -3.6)     # where the picture is taken from (the lift's doors behind you)
-const DECK_Y := 3.2                     # the mezzanine's and the catwalk's floor
-const LINES := [-0.78, 1.12]            # the aisle's two yellow lines (their middles)
-const NEAR_DECK := Rect2(10.1, -12.8, X1 - 10.1, 12.8)      # x, z, width, depth (its west edge clear of LINE 1's motors)
-const FAR_DECK := Rect2(13.0, Z0, X1 - 13.0, -12.8 - Z0)      # (from the far wall)
-const BACK_WALK := Rect2(-9.0, -28.3, 19.0, 1.6)            # the catwalk across the back (at BACK_Y, over the lines)
-const STAIR_X := Vector2(10.3, 11.3)
-const STAIR_Z := Vector2(-16.6, -12.8)                      # its foot, its top (on the near deck)
-## The photo's middle (2026-12-10): the catwalks over the lines, the stair tower in the aisle. None of it is walked on:
-## the tower's flight is chained off at its foot.
-const LC := Rect2(1.0, Z0 + 0.3, 2.7, -Z0 - 0.6)            # the left catwalk over LINE 3 and 4 (x 1.0..3.7), the hall's length
-const LC_Y := 4.4
-const RC := Rect2(7.05, -25.6, 2.75, 25.3)                  # the right catwalk over LINE 1 and 2 (x 7.05..9.8)
-const RC_Y := 5.5
-const BACK_Y := LC_Y
-const TOWER := Rect2(3.7, -12.3, 1.3, 2.0)                  # the stair tower in the aisle's west half
-const TOWER_Y := 2.8                                        # its landing (the flight from the aisle reaches it)
-const FLIGHT_FOOT := -6.6                                   # where that flight stands on the aisle (z)
-const UP_FOOT := Vector3(4.55, TOWER_Y, -12.3)               # the long flight leaves the landing's north edge here
-const UP_TOP := Vector3(7.1, RC_Y, -16.0)                   # and arrives on the right catwalk's west edge here
-const PHOTO_EYE := Vector3(5.7, 1.6, -0.6)                  # the photo's view: just in from the stairs' door, a step east
-const COLUMNS := [                                           # the building's concrete columns (0.85 square)
-	Vector2(-2.25, -9.3), Vector2(-2.25, -18.3), Vector2(-2.25, -27.3), Vector2(-2.25, -36.3), Vector2(-2.25, -45.3),
-	Vector2(-13.575, -9.3), Vector2(-13.575, -18.3), Vector2(-13.575, -27.3), Vector2(-13.575, -36.3), Vector2(-13.575, -45.3),  # (against the west wall)
-	Vector2(10.7, -27.3), Vector2(10.7, -36.3), Vector2(10.7, -45.3),
-	Vector2(21.5, -18.3), Vector2(21.5, -27.3), Vector2(21.5, -36.3), Vector2(21.5, -45.3),
+const EYE := Vector3(0, 1.65, -3.6)     # just out of the lift
+const DECK_Y := 3.2                     # the 2F deck's floor
+## The entrance lobby between the control room and the MCC room, low under the deck; its north wall has a wide
+## opening (LOBBY_OPEN) onto the sorting floor.
+const LOBBY := Rect2(-4.2, SOUTH, 13.2, -SOUTH)          # x -4.2..9.0
+const LOBBY_H := DECK_Y - 0.25                          # its ceiling (the deck's underside)
+const LOBBY_OPEN := Vector2(1.5, 7.5)                   # the opening in its north wall (x)
+const DECK := LOBBY                                     # the deck over it (its floor at DECK_Y)
+const MCC_ROOM := Rect2(9.0, SOUTH, X1 - 9.0, -SOUTH)   # the MCC room east of the lobby (x 9..18)
+const MCC_H := DECK_Y + 1.1                              # its walls (the one by the deck is the deck's parapet)
+const MCC_DOOR_Z := -8.8                                 # its door, in its west wall from the lobby
+const STAIR_X := Vector2(7.75, 8.85)                     # the stair up to the deck, along the MCC room's west wall
+const STAIR_Z := Vector2(-1.6, -6.3)                     # its foot, its top (rising north)
+const STAIR_HOLE := Rect2(7.6, -6.3, 9.0 - 7.6, 5.0)     # the deck's hole over it
+const LINES := [2.6, 6.7]               # the aisle's two yellow lines (their middles)
+const PHOTO_EYE := Vector3(4.6, 1.6, -0.9)              # just in from the stairs' door, looking north through the opening
+const COLUMNS := [                                       # the building's concrete columns (0.85 square)
+	Vector2(-13.575, -9.3), Vector2(-13.575, -24.5),      # (against the west wall; the first in the control room's corner)
+	Vector2(-2.25, -9.3),                                 # (the BHS column, in the lobby)
+	Vector2(-2.25, -24.5), Vector2(11.6, -24.5),          # (behind the side runs)
+	Vector2(17.575, -24.5),                               # (against the east wall)
 ]
+const COL_ROWS := [-9.3, -24.5]
+const COL_COLS := [-13.575, -2.25, 11.6, 17.575]
 const COL := 0.85
-const RED_X := -1.65                    # the red pipe, along the aisle side of the left columns
-const FIT_X := [-10.75, -6.5, 12.0, 19.5]                   # the fittings' grid (none over the lines: their tubes hang under the catwalks)
-const FIT_Z := [-6.5, -14.2, -21.9, -29.6, -37.3, -44.2]       # (the last row clear of the far wall)
+const RED_X := -1.65                    # the red pipe, along the west of the aisle
+const FIT_X := [-10.75, -6.5, 12.0, 15.5]                   # the fittings' grid (none over the lines)
+const FIT_Z := [-6.0, -14.0, -21.0, -28.0]
 const FIT_Y := 6.0
-const DEAD := [Vector2i(2, 4), Vector2i(1, 5), Vector2i(3, 3), Vector2i(0, 3), Vector2i(3, 5)]   # [column, row] of the dead fittings
-const SHADOWED := [Vector2i(1, 2), Vector2i(2, 1)]
+const DEAD := [Vector2i(0, 3), Vector2i(3, 2)]              # [column, row] of the dead fittings
+const SHADOWED := [Vector2i(1, 1), Vector2i(2, 1)]
 const LIGHT := Color(0.8, 0.97, 0.93)   # the photo's tubes: cold, a little green
 const FIT_ENERGY := 5.5
 const FIT_RANGE := 13.0
 const BEACON := Color(1.0, 0.38, 0.06)
-## B1 IN RED (user, 2026-12-11: "지하1층공간 더 어둡고 전체적으로 아주 붉은 불빛으로 해줘. 곳곳에서 연기도 나고"):
-## once the hall is built, _redden turns every light in it — the zones' and the bag store's too, not the lift car's
-## (it must match the 4F car you are carried from) nor what only a lens sees — this red at RED_GAIN of its energy, and
-## every white-glowing tube with it. Pure red: AgX turns a bright red orange (see Wake), so it stays saturated.
-const RED := Color(1.0, 0.1, 0.07)       # (a touch less pure than at first, 2026-12-11: "너무 너무 검정 빨강이야")
-const RED_GAIN := 1.0
-const AMBIENT := Color(0.085, 0.017, 0.014)      # the hall's ambient: a deep red, not quite black
-const FOG := 0.03                                # the hall's haze (was 0.021)
-const EXPOSURE := 0.75                            # (0.6 at first; user: "조금만 밝게해줘 아주 조금")
-## Smoke rising here and there off the floor (_smoke), besides the three steam plumes; and a drifting smoke layer
-## through the whole hall (_smoke_layer).
-## (spots on open floor, found with a 0.55 m sphere free at 0.6 and 1.6 m: the lift's aisle, the aisle up the middle,
-## the west half between its working areas, the east half, under the far deck, by the far wall)
-const SMOKE := [Vector3(0.0, 0.05, -15.0), Vector3(5.3, 0.05, -26.0), Vector3(5.3, 0.05, -36.0), Vector3(-6.0, 0.05, -26.0),
-	Vector3(-9.0, 0.05, -14.2), Vector3(-2.0, 0.05, -40.0),
-	Vector3(12.0, 0.05, -30.0), Vector3(18.0, 0.05, -16.0), Vector3(22.0, 0.05, -44.0), Vector3(-0.6, 0.05, -42.4)]
-## The steam out of the drain near the far door (the third plume; b1_plan marks it).
-const FAR_STEAM := Vector3(4.2, 0, -44.0)
+## B1 AS A DIM FACTORY (2026-12-14, user: "빨간 불빛이 아니라 그냥 좀 어두운 공장 분위기 였으면 좋겠어"; replaces the red of
+## 2026-12-11): once the hall is built, _factory_light turns every white light in it — the zones' and the bag store's
+## too, not the lift car's (it must match the 4F car you are carried from) nor what only a lens sees — the colour of
+## old fluorescent tubes (FACTORY) at FACTORY_GAIN of its energy, and every white-glowing tube with it; coloured lamps
+## (beacons, status lamps, screens) keep their colours. The grade is drained and neutral, the shadows nearly black.
+const FACTORY := Color(0.93, 0.92, 0.86)         # old fluorescent tubes: a dull, faintly warm white
+const FACTORY_GAIN := 0.95
+const COLOUR_GAIN := 0.35           # coloured lamps (beacons, status lamps, screens) light only round themselves: no red wash
+const AMBIENT := Color(0.045, 0.046, 0.048)       # the hall's ambient: a dark neutral grey, not quite black
+const FOG := 0.026                               # the hall's haze
+const EXPOSURE := 1.0
+const FLOOR_GLOSS := 1.0                          # B1's floor: 1 the picture's sheen, 0 matte
+## Smoke rising here and there off the floor (_smoke), besides the steam plumes; and a drifting smoke layer through
+## the whole hall (_smoke_layer). (Spots on open floor: the strip, the aisle, behind the side runs.)
+const SMOKE := [Vector3(-12.5, 0.05, -20.6), Vector3(4.6, 0.05, -25.0), Vector3(-6.0, 0.05, -14.0), Vector3(-9.5, 0.05, -26.5),
+	Vector3(14.5, 0.05, -14.0), Vector3(15.0, 0.05, -28.0), Vector3(-1.4, 0.05, -30.0), Vector3(12.8, 0.05, -21.5)]
+## The two big pipes high along the aisle's sides (x, y); they turn up into the slab at PIPE_UP_Z, short of the upper walk
+## along the far wall (BhsGantry.U2).
+const BIG_PIPES := [Vector2(0.4, 5.8), Vector2(9.75, 5.8)]
+const PIPE_UP_Z := -28.9
+## The steam out of the drain near the far door.
+const FAR_STEAM := Vector3(4.2, 0, -30.0)
+## The DANGER / CAUTION notices on the walls (2026-12-15, the user's picture: "지하1층 벽면곳곳에 4장정도 이 포스터 붙여줘.
+## 흰 배경은 지우고"): [its middle on the wall's face, the way it faces, how far it hangs askew, how it has aged].
+const DANGER_SIZE := Vector2(0.686, 0.76)              # (poster_danger.png's proportions, tools/make_danger_tex.gd)
+const DANGER := [
+	[Vector3(-2.3, 1.62, Z1), PI, 0.012, Color(0.95, 0.94, 0.9)],              # the lobby, between the lift and the control room
+	[Vector3(X0, 1.66, -14.7), PI / 2, -0.02, Color(0.86, 0.85, 0.8)],         # the strip's west end, by the storage room's door
+	[Vector3(15.9, 1.64, Z1), PI, -0.01, Color(0.92, 0.91, 0.87)],             # the MCC room's south wall, by the lineup
+	[Vector3(6.75, 1.62, Z0), 0.0, 0.025, Color(0.8, 0.78, 0.73)],             # the far wall, by the dark double door
+]
 
 var lift_car: Dictionary
 var lines: Array[BhsLine] = []          # 1, 2, 3, 4
@@ -108,6 +112,7 @@ var _ubox: BoxMesh
 var _ucyl: CylinderMesh
 var _batches := {}
 var _no_shadow := {}
+var gantry: BhsGantry                   # the walks in the air, the crossovers, the transfer conveyors
 var zones: BhsZones                     # the working areas (keeps the mimic panel's handlers alive)
 var store: BagStore                     # the baggage storage room behind the west wall (and its passage)
 var stair_door: Dictionary              # the hall's side of the stairwell's B1 door (StairCore.doorway; Terminal links it)
@@ -149,23 +154,25 @@ func _build() -> void:
 	stair_door = StairCore.doorway(self, Transform3D(Basis(Vector3.UP, PI), Vector3(STAIR_DOOR_X, 0, Z1)), WALL_T,
 			StairCore.DOOR_W + 0.04, StairCore.DOOR_H + 0.06, -1.0)
 	_floor_paint()
+	_lobby()
 	_left_side()
 	_lines()
-	_decks()
 	_plant()
-	_deck_gear()
 	_ceiling()
+	gantry = BhsGantry.new()
+	gantry.build(self)
 	zones = BhsZones.new()
 	zones.build(self)
 	store = BagStore.build(self)
 	_vent()
 	_wall_dressing()
+	_danger_notices()
 	_air()
 	_smoke_layer()
 	for i in SMOKE.size():
 		_smoke(SMOKE[i], 0.8 + 0.4 * float(i % 3) / 2.0)
 	_flush()
-	_redden()
+	_factory_light()
 
 
 # --------------------------------------------------------------------------------------------
@@ -178,16 +185,27 @@ func _w(color: Color, extra := {}) -> ShaderMaterial:
 	return Mats.shader_mat("res://shaders/weathered.gdshader", p)
 
 
+## B1's floor: the paint of the user's picture (shaders/gloss_floor.gdshader), its pattern counted from `from`.
+static func gloss_floor(from: Vector3) -> ShaderMaterial:
+	return Mats.shader_mat("res://shaders/gloss_floor.gdshader", {"origin": from, "gloss": FLOOR_GLOSS,
+		"relief_tex": load("res://assets/textures/level/floor_gloss_relief.png")})
+
+
 func _mats() -> void:
 	var plaster := load("res://assets/textures/level/wall_office_plaster.png")
-	_m.floor = Mats.shader_mat("res://shaders/bhs_floor.gdshader", {
-		"albedo_tex": load("res://assets/textures/level/floor_corridor_concrete.png"), "origin": ORIGIN,
-		"tint": Color(0.25, 0.275, 0.27), "wet": 0.78, "wet_scale": 0.16, "shine": 0.0})   # (matte: no light reflected in it — user, 2026-12-11)
+	# (2026-12-15: the user's picture — thick dark grey paint, wrinkled and shining; before it matte concrete. FLOOR_GLOSS 0
+	# takes the sheen away again)
+	_m.floor = gloss_floor(ORIGIN)
 	_m.paint = Mats.shader_mat("res://shaders/floor_paint.gdshader", {"origin": ORIGIN, "wear": 0.42, "shine": 0.0})
 	_m.hatch = Mats.shader_mat("res://shaders/floor_paint.gdshader", {"origin": ORIGIN, "wear": 0.5, "hatch": true, "shine": 0.0})
 	_m.wall = Mats.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.22, 0.24, 0.235),
 		"dark": Color(0.14, 0.155, 0.15), "panel_w": 3.0, "panel_h": 1.5, "joint": 0.006, "tie": 0.0, "roughness": 0.9,
 		"base_height": ORIGIN.y, "use_detail": true, "detail_tex": plaster, "detail_size": Vector2(3.0, 5.0)})
+	# (2026-12-15, user: "지하1층 관제실 벽이랑 계단쪽 벽, 4층 복도 벽이랑 똑같은걸로": the control room, the lobby with its two
+	# stairs, the MCC room beside the deck's stair: the 4F corridors' concrete over its pale blue band)
+	_m.hallway = Mats.shader_mat("res://shaders/corridor_wall.gdshader", {
+		"albedo_tex": load("res://assets/textures/level/wall_corridor_concrete.png"), "base_height": ORIGIN.y,
+		"wall_h": ServiceHall.H, "tile_w": ServiceHall.H})
 	_m.column = Mats.shader_mat("res://shaders/concrete.gdshader", {"color": Color(0.34, 0.36, 0.35),
 		"dark": Color(0.24, 0.26, 0.25), "joint": 0.0, "tie": 0.0, "roughness": 0.88, "base_height": ORIGIN.y,
 		"use_detail": true, "detail_tex": plaster, "detail_size": Vector2(1.7, 4.0), "detail_strength": 1.2})
@@ -225,6 +243,7 @@ func _mats() -> void:
 	_m.belt = Mats.shader_mat("res://shaders/belt.gdshader", {})
 	_m.grating = Mats.shader_mat("res://shaders/grating.gdshader", {"steel": Color(0.19, 0.16, 0.13), "worn": Color(0.34, 0.25, 0.17),
 		"grime": Color(0.07, 0.055, 0.045), "metallic": 0.35, "roughness": 0.68})
+	_m.deck_plate = _w(Color(0.2, 0.2, 0.19), {"metallic": 0.45, "roughness": 0.62, "rust": 0.4, "grime": 0.75, "scratches": 0.8})
 	_m.rubber = Mats.std(Color(0.02, 0.02, 0.022), 0.6)
 	_m.black = Mats.std(Color(0.03, 0.03, 0.032), 0.45)
 	_m.white = Mats.std(Color(0.74, 0.74, 0.71), 0.6)
@@ -264,9 +283,7 @@ func _mats() -> void:
 		"scratches": 0.5})
 	_m.motor_dark = _w(Color(0.27, 0.28, 0.29), {"metallic": 0.3, "rust": 0.1})
 	_m.tray = Mats.std(Color(0.4, 0.42, 0.43), 0.62)
-	_m.walk = Mats.shader_mat("res://shaders/bhs_floor.gdshader", {
-		"albedo_tex": load("res://assets/textures/level/floor_corridor_concrete.png"), "origin": ORIGIN,
-		"tint": Color(0.55, 0.55, 0.53), "wet": 0.18, "shine": 0.0})
+	_m.walk = _m.floor
 	_m.paint_w = Mats.shader_mat("res://shaders/floor_paint.gdshader", {"origin": ORIGIN, "wear": 0.5, "color": Color(0.7, 0.7, 0.66), "shine": 0.0})
 	_m.exit_face = Mats.emissive(Color(0.03, 0.46, 0.38), 1.0, Color(0.02, 0.16, 0.13))
 	_m.tub = Mats.std(Color(0.3, 0.32, 0.33), 0.55)
@@ -296,7 +313,7 @@ func _mats() -> void:
 	st.proximity_fade_enabled = true
 	st.proximity_fade_distance = 0.8
 	st.emission_enabled = true                      # (a faint glow of its own: it catches the tubes' light even in the dark)
-	st.emission = Color(0.22, 0.025, 0.018)
+	st.emission = Color(0.06, 0.06, 0.058)
 	st.emission_energy_multiplier = 0.6
 	st.disable_receive_shadows = true
 	_m.steam = st
@@ -534,9 +551,8 @@ static func _tri(st: SurfaceTool, vs: Array, ns: Array, uvs: Array, i0: int, i1:
 
 ## The floor under (x, y, z): a deck's (when y is above it), else the hall's (0).
 static func _ground(x: float, z: float, y: float) -> float:
-	for r: Rect2 in [NEAR_DECK, FAR_DECK, BACK_WALK]:
-		if r.has_point(Vector2(x, z)) and y > DECK_Y:
-			return DECK_Y
+	if DECK.has_point(Vector2(x, z)) and y > DECK_Y:
+		return DECK_Y
 	return 0.0
 
 
@@ -560,19 +576,19 @@ func _shell() -> void:
 	var zs := Z1 + WALL_T * 0.5
 	# (the control room's vent low in it: VENT_X, VENT_W x VENT_H; _vent)
 	var v0 := VENT_X - VENT_W * 0.5 - (X0 - WALL_T)
-	Geo.wall(self, Vector2(X0 - WALL_T, zs), Vector2(-hw, zs), HT + 0.02, _m.wall, WALL_T, [[v0, v0 + VENT_W, VENT_H]], -0.01)
+	Geo.wall(self, Vector2(X0 - WALL_T, zs), Vector2(-hw, zs), HT + 0.02, _m.hallway, WALL_T, [[v0, v0 + VENT_W, VENT_H]], -0.01)
 	# (east of the lift, the stairs' doorway, DOOR_W + 0.04 wide, DOOR_H + 0.06 high: StairCore.doorway's hall side)
 	var sl := STAIR_DOOR_X - StairCore.DOOR_W * 0.5 - 0.02
 	var sr := STAIR_DOOR_X + StairCore.DOOR_W * 0.5 + 0.02
 	var sh := StairCore.DOOR_H + 0.06
-	Geo.box(self, Vector3((hw + sl) * 0.5, y, zs), Vector3(sl - hw, HT + 0.02, WALL_T), _m.wall)
-	Geo.box(self, Vector3((sr + X1 + WALL_T) * 0.5, y, zs), Vector3(X1 + WALL_T - sr, HT + 0.02, WALL_T), _m.wall)
-	Geo.box(self, Vector3(STAIR_DOOR_X, (sh + HT) * 0.5, zs), Vector3(sr - sl, HT - sh, WALL_T), _m.wall)
+	Geo.box(self, Vector3((hw + sl) * 0.5, y, zs), Vector3(sl - hw, HT + 0.02, WALL_T), _m.hallway)
+	Geo.box(self, Vector3((sr + X1 + WALL_T) * 0.5, y, zs), Vector3(X1 + WALL_T - sr, HT + 0.02, WALL_T), _m.hallway)
+	Geo.box(self, Vector3(STAIR_DOOR_X, (sh + HT) * 0.5, zs), Vector3(sr - sl, HT - sh, WALL_T), _m.hallway)
 	# a steel frame round it on the hall's face
 	for sx: float in [-1.0, 1.0]:
 		_box(_m.steel_dark, Vector3(STAIR_DOOR_X + sx * (sr - sl + 0.06) * 0.5, sh * 0.5 + 0.015, Z1 - 0.012), Vector3(0.06, sh + 0.03, 0.024))
 	_box(_m.steel_dark, Vector3(STAIR_DOOR_X, sh + 0.03, Z1 - 0.012), Vector3(sr - sl + 0.18, 0.06, 0.024))
-	Geo.box(self, Vector3(0, (Lift.OPEN_H + HT) * 0.5, zs), Vector3(2 * hw, HT - Lift.OPEN_H, WALL_T), _m.wall)
+	Geo.box(self, Vector3(0, (Lift.OPEN_H + HT) * 0.5, zs), Vector3(2 * hw, HT - Lift.OPEN_H, WALL_T), _m.hallway)
 	# a skirting of dirt and wet along every wall's foot
 	var dz0 := BagStore.DOOR_Z - 0.55             # (the west one broken at the storage room's door)
 	var dz1 := BagStore.DOOR_Z + 0.55
@@ -580,23 +596,23 @@ func _shell() -> void:
 			[Vector3(X0 + 0.012, 0.15, (dz1 + Z1) * 0.5), Vector3(0.02, 0.3, Z1 - dz1)],
 			[Vector3(X1 - 0.012, 0.15, cz), Vector3(0.02, 0.3, d)]]:
 		_box(_m.steel_dark, r[0], r[1])
-	# columns: concrete, chamfer strips at the corners, hazard paint round the foot of the ones by the aisle
+	# columns: concrete, chamfer strips at the corners, hazard paint round the foot of the ones out on the floor
 	for c: Vector2 in COLUMNS:
 		Geo.box(self, Vector3(c.x, HT * 0.5, c.y), Vector3(COL, HT, COL), _m.column)
-		if absf(c.x + 2.25) < 0.1 and c.y < -12.0:
+		if c.y < SOUTH and absf(c.x) < 12.0:
 			_box(_m.hazard, Vector3(c.x, 0.6, c.y), Vector3(COL + 0.03, 1.2, COL + 0.03))
 		_box(_m.beam, Vector3(c.x, HT - 0.35, c.y), Vector3(COL + 0.5, 0.7, COL + 0.5))
 	# main beams across (along x) on the column rows, and lighter beams along z
-	for z in [-9.3, -18.3, -27.3, -36.3, -45.3]:
+	for z: float in COL_ROWS:
 		_box(_m.beam, Vector3(cx, HT - 0.45, z), Vector3(w, 0.9, 0.55))
-	for x in [-13.575, -2.25, 10.7, 21.5]:
+	for x: float in COL_COLS:
 		_box(_m.beam, Vector3(x, HT - 0.35, cz), Vector3(0.45, 0.7, d))
-	var z := Z0 + 4.5
+	var z := Z0 + 4.0
 	while z < Z1:
 		_box(_m.beam, Vector3(cx, HT - 0.2, z), Vector3(w, 0.4, 0.25))
-		z += 4.5
-	# a few service doors in the walls (shut, dark steel)
-	for dd in [[Vector3(X1 - 0.02, 0, -20.0), PI / 2]]:
+		z += 4.0
+	# a service door in the east wall behind the side runs (shut, dark steel)
+	for dd in [[Vector3(X1 - 0.02, 0, -27.5), PI / 2]]:
 		var at: Vector3 = dd[0]
 		var yaw: float = dd[1]
 		var bs := Basis(Vector3.UP, yaw)
@@ -606,42 +622,50 @@ func _shell() -> void:
 
 
 func _floor_paint() -> void:
+	# the aisle's yellow lines, from the lobby's opening up to the far door
+	var za := SOUTH - 0.4
+	var zb := Z0 + 2.5
 	for x: float in LINES:
-		_box(_m.paint, Vector3(x, 0.0015, (Z0 + 3.0 - 1.0) * 0.5), Vector3(0.1, 0.004, -1.0 - Z0 - 3.0))      # (z -1 to 3 m short of the far wall)
-	# keep-out hatching in front of the lift's door and the cabinets
+		_box(_m.paint, Vector3(x, 0.0015, (za + zb) * 0.5), Vector3(0.1, 0.004, za - zb))
+	_box(_m.paint, Vector3((LINES[0] + LINES[1]) * 0.5, 0.0015, za), Vector3(LINES[1] - LINES[0], 0.004, 0.12))     # (a stop line across it)
+	# keep-out hatching in front of the lift's door, the cabinets by the BHS column and the stair's foot
 	_box(_m.hatch, Vector3(0, 0.0015, -0.8), Vector3(2.4, 0.004, 1.4))
 	_box(_m.paint, Vector3(0, 0.0015, -1.5), Vector3(2.4, 0.004, 0.08))
-	_box(_m.hatch, Vector3(-1.95, 0.0015, -7.7), Vector3(1.2, 0.004, 0.9))
-	# a stop line
-	_box(_m.paint, Vector3(0.17, 0.0015, -19.0), Vector3(1.9, 0.004, 0.12))
+	_box(_m.hatch, Vector3(-0.4, 0.0015, -9.1), Vector3(2.8, 0.004, 0.6))
+	_box(_m.hatch, Vector3((STAIR_X.x + STAIR_X.y) * 0.5, 0.0015, STAIR_Z.x + 0.55), Vector3(STAIR_X.y - STAIR_X.x, 0.004, 0.9))
 
 
 # --------------------------------------------------------------------------------------------
-# left of the aisle: the BHS column, the cabinets, the workbench, the yellow stand (the chain-link cage that stood
-# west of them is gone, 2026-12-12: the control room stands there now, BhsZones.CONTROL)
+# in the lobby: the BHS column with its stencil, the cabinets either side of it, the workbench, the yellow stand
 func _left_side() -> void:
-	# the BHS column (built alone so the stencil has its face to sit on)
+	# the BHS column (built alone so the stencil has its face to sit on): its south face, under the lobby's ceiling
 	var col := Vector3(-2.25, 0, -9.3)
 	var face := col.z + COL * 0.5 + 0.002
-	var l1 := _label("BHS", Vector3(col.x - 0.31, 3.5, face), 0.0, 200, Color(0.09, 0.09, 0.09), 0.0016, "print", HORIZONTAL_ALIGNMENT_LEFT)
+	var l1 := _label("BHS", Vector3(col.x - 0.31, 2.46, face), 0.0, 200, Color(0.09, 0.09, 0.09), 0.0016, "print", HORIZONTAL_ALIGNMENT_LEFT)
 	l1.outline_size = 0
-	var l2 := _label("Baggage\nHandling\nSystem", Vector3(col.x - 0.31, 3.02, face), 0.0, 64, Color(0.11, 0.11, 0.11), 0.0019, "print", HORIZONTAL_ALIGNMENT_LEFT)
+	var l2 := _label("Baggage\nHandling\nSystem", Vector3(col.x - 0.31, 1.95, face), 0.0, 64, Color(0.11, 0.11, 0.11), 0.0019, "print", HORIZONTAL_ALIGNMENT_LEFT)
 	l2.outline_size = 0
 	l2.line_spacing = -6
-	# cabinet A (in front of the column) and cabinet B beside it
-	_cabinet(Vector3(-2.0, 0, -8.25), Vector3(0.9, 2.35, 0.6), "a")
-	_cabinet(Vector3(-1.6, 0, -9.25), Vector3(0.72, 2.1, 0.6), "b")
-	_box(_m.motor_blue, Vector3(-1.98, 0.62, -9.05), Vector3(0.2, 0.75, 0.16))
-	# the hazard-striped steel post behind them, up to the slab
-	_solid(_m.steel, Vector3(-1.25, HT * 0.5, -11.1), Vector3(0.28, HT, 0.28))
-	_box(_m.hazard, Vector3(-1.25, 0.62, -11.1), Vector3(0.31, 1.24, 0.31))
-	# machines further up the left of the aisle
-	_machine(Vector3(-2.0, 0, -12.9), Vector3(1.1, 2.0, 1.2))
-	_machine(Vector3(-2.3, 0, -15.0), Vector3(1.3, 1.6, 1.0))
-	_cabinet(Vector3(-1.6, 0, -16.2), Vector3(0.8, 2.0, 0.5), "c")
-	# the workbench in the foreground: wooden top, steel frame, a drawer pedestal facing the aisle
-	_workbench(Vector3(-1.45, 0, -6.0))
-	_stand(Vector3(-1.37, 0, -7.05))
+	# the control cabinets side by side along the north wall, no gaps, both sides of the column (2026-12-15, user: "이런거 좀
+	# 다닥다닥 붙여줘"; they stood apart before): [where the row starts, its cabinets: width, height, front]
+	var dp := 0.8
+	for run: Array in [[-4.16, [[0.64, 2.1, "c"], [0.82, 2.35, "a"]]],
+			[-1.81, [[0.7, 2.1, "b"], [0.62, 2.0, "d"], [0.84, 2.35, "a"], [0.62, 2.1, "c"], [0.2, 0.0, ""]]]]:
+		var x: float = run[0]
+		for u: Array in run[1]:
+			if u[2] == "":
+				_box(_m.motor_blue, Vector3(x + 0.09, 0.95, SOUTH + WALL_T + 0.45), Vector3(0.18, 0.75, 0.2))      # (a box on the last one's side)
+				break
+			_cabinet(Vector3(x + u[0] * 0.5, 0, SOUTH + WALL_T + dp + 0.02), Vector3(u[0] - 0.006, u[1], dp), u[2])
+			# conduits out of its top into the slab
+			for k in 2:
+				var cx := x + float(u[0]) * (0.3 + 0.4 * k)
+				_rod(_m.steel, Vector3(cx, 0.08 + float(u[1]), SOUTH + WALL_T + 0.2), Vector3(cx, LOBBY_H, SOUTH + WALL_T + 0.2), 0.018 + 0.008 * k)
+			x += u[0]
+	# the workbench (wooden top, steel frame, a drawer pedestal) up against the cabinets west of the column, the yellow
+	# stand beside it against the column
+	_workbench(Vector3(-3.55, 0, -9.15))
+	_stand(Vector3(-2.6, 0, -8.6))
 
 
 func _fence(a: Vector3, b: Vector3, h: float) -> void:
@@ -683,7 +707,7 @@ func _roll_cage(at: Vector3, yaw: float) -> void:
 
 
 ## A grey control cabinet, its front at `front` facing south (+Z): door seams, a hinge side, a handle, displays, button
-## rows and labels; `kind` a / b / c lays the front out differently.
+## rows and labels; `kind` a / b / c / d lays the front out differently.
 func _cabinet(front: Vector3, size: Vector3, kind: String) -> void:
 	var c := front + Vector3(0, size.y * 0.5 + 0.08, -size.z * 0.5)
 	_solid(_m.cabinet, c, size)
@@ -727,6 +751,22 @@ func _cabinet(front: Vector3, size: Vector3, kind: String) -> void:
 			_box(_m.label, Vector3(front.x, 1.15, fz + 0.002), Vector3(0.3, 0.2, 0.004))
 			for i in 8:
 				_box(_m.steel_dark, Vector3(front.x, 0.4 + i * 0.03, fz + 0.002), Vector3(0.36, 0.012, 0.006))
+		"d":
+			# two dial gauges over a rotary isolator on its yellow plate, a louvre low down
+			for i in 2:
+				var gx := front.x - 0.12 + i * 0.24
+				var rim := Geo.cyl(self, Vector3(gx, 1.66, fz + 0.012), 0.075, 0.024, _m.black)
+				rim.rotation.x = PI / 2
+				var dial := Geo.cyl(self, Vector3(gx, 1.66, fz + 0.022), 0.064, 0.008, _m.label)
+				dial.rotation.x = PI / 2
+				_bar(_m.black, Vector3(gx, 1.64, fz + 0.029), Vector3(gx - 0.035 + i * 0.05, 1.7, fz + 0.029), 0.004, 0.005)
+				_box(_m.label, Vector3(gx, 1.54, fz + 0.002), Vector3(0.1, 0.025, 0.004))
+			_box(_m.sticker, Vector3(front.x - 0.04, 1.28, fz + 0.002), Vector3(0.2, 0.2, 0.004))
+			var hub := Geo.cyl(self, Vector3(front.x - 0.04, 1.28, fz + 0.02), 0.045, 0.036, _m.black)
+			hub.rotation.x = PI / 2
+			_box(_m.btn_red, Vector3(front.x - 0.04, 1.28, fz + 0.048), Vector3(0.035, 0.15, 0.02))
+			for i in 6:
+				_box(_m.steel_dark, Vector3(front.x, 0.4 + i * 0.03, fz + 0.002), Vector3(0.32, 0.012, 0.006))
 		_:
 			_box(_m.black, Vector3(front.x, 1.6, fz + 0.004), Vector3(0.3, 0.2, 0.01))
 			_box(_m.green, Vector3(front.x - 0.08, 1.62, fz + 0.01), Vector3(0.05, 0.02, 0.004))
@@ -790,58 +830,49 @@ func _stand(at: Vector3) -> void:
 
 
 # --------------------------------------------------------------------------------------------
-# the four lines (BhsLine). 2026-12-12 (user: "라인들도 너무 맥락없이 위로 쭉 올라가는데 플레이어가 가방들을 스캔 할 구역이
-# 따로 없는거 같아 … 라인들도 좀 길게 해서 꺾어서 스캔하는 곳 만들어주고", "라인작동 시키는곳을 2층 데스크로"): each line
-# comes out of the south wall (from check-in) as before, seen from the stairs' door (PHOTO_EYE) looking north:
-#   on the right LINE 2 (a belt carrying trays, beside the aisle) and LINE 1 (a deep-sided belt) run at working height
-#   into the screening machine — the rusting hopper (EDS-2) — and on, climb (EAST_RISE), run high, and come down again
-#   (EAST_FALL) through the tag reader (ATR) into the scan zone, where they turn east (E_TURN) and run level past their
-#   scan stations to a hole in the east wall (to airside);
-#   on the left LINE 3 (a deep-sided belt) and LINE 4 (live rollers, gearmotors on its far side) come out low, climb at
-#   once (WEST_RISE), run high, come down (WEST_FALL) through their tag reader, turn west (W_TURN) and run level past
-#   their scan stations to a hole in the west wall.
-# The scan zone is the north end: the aisle leads up to it, the east pair's bay on the right, the west pair's on the
-# left. Nothing goes round in a loop. You cross under the lines where they run high: the west pair between WEST_RISE
-# and WEST_FALL, the east pair between EAST_RISE and EAST_FALL. The four local control panels are one desk up on the far
-# deck's west edge (DESK_Z), looking out over the hall; every scan station has an emergency stop.
-const LINE_X := [8.7, 7.55, 3.05, 1.78]         # the lines' middles where they leave the south wall: LINE 1 and 2 on the right, 3 and 4 on the left
+# the four lines (BhsLine). RE-LAID 2026-12-14 (B1 round the control room): each line comes in high through the far
+# (north) wall, from check-in, and runs south:
+#   east of the aisle LINE 2 (a belt carrying trays, beside the aisle) and LINE 1 (a deep-sided belt) come down
+#   (FALL_E) to working height, run through the screening machine (EDS-2, the rusting hopper), turn east (TURN_Z) and
+#   run past their scan stations out through the east wall;
+#   west of it LINE 3 (a deep-sided belt) and LINE 4 (live rollers, gearmotors on its far side where it runs high) come
+#   down (FALL_W), through the tag reader (ATR), turn west and run past their scan stations out through the west wall.
+# Nothing goes round in a loop. The side runs are the edge of the strip you walk along (the outer lines' stations face
+# it: LINE 2 and LINE 3); the inner lines' stations (LINE 1, LINE 4) face the areas behind them, reached under the
+# lines' high run at the far end. The four local control panels are on the line desk on the 2F deck over the lobby,
+# looking out north over the floor; every scan station has an emergency stop.
+const LINE_X := [8.8, 7.6, 1.7, 0.5]            # the lines' middles where they come in: LINE 1 and 2 east of the aisle, 3 and 4 west of it
 const LINE_W := [0.9, 0.8, 0.9, 0.9]            # their belts' / rollers' width
 const LINE_KIND := ["alu", "green", "alu", "roller"]
-const LINE_HI := 3.1                            # the belts' top along their high runs
-const LINE_LO := 0.8                            # the west pair's where they come out of the south wall
-const EAST_LO := 1.2                            # the east pair's (the photo's trough into the hopper)
-const SCAN_Y := 0.85                            # every belt's top through the scan zone (working height)
-const WEST_RISE := Vector2(-4.0, -15.0)         # the west pair climbs from z .x to z .y,
-const WEST_FALL := Vector2(-20.5, -27.0)        # and comes down again into the scan zone
-const EAST_RISE := Vector2(-16.0, -23.0)        # the east pair
-const EAST_FALL := Vector2(-29.0, -35.0)
-const W_TURN := -29.8                           # where the west pair turns west (LINE 4 inside, at R_IN)
-const E_TURN := -37.8                           # where the east pair turns east (LINE 1 inside)
+const LINE_HI := 3.1                            # the belts' top where they come in through the far wall (you walk under them there)
+const SCAN_Y := 0.85                            # every belt's top once down (working height)
+const FALL_E := Vector2(-29.0, -24.6)           # the east pair comes down from z .x to z .y (going south)
+const FALL_W := Vector2(-28.4, -24.0)           # the west pair
+const TURN_Z := -20.3                           # where both pairs turn out to the side walls (the inner line at R_IN)
 const R_IN := 1.6
-const BEND := 1.5                               # the vertical curves at either end of a climb (their length)
-const SCAN_X := [12.0, 12.0, -4.0, -4.0]        # where each line's bags stop at its scan station (x along its run)
-const ATR_LEN := 1.4                            # the tag readers over each pair, just before the turn
-const WALK := Vector2(3.6, 7.0)                 # the aisle between LINE 3 and LINE 2 (x)
+const BEND := 1.5                               # the vertical curves at either end of a fall (their length)
+const SCAN_X := [13.6, 13.6, -6.9, -6.9]        # where each line's bags stop at its scan station (x along its side run)
+const ATR_LEN := 1.4                            # the tag reader on the west pair's low run
+const WALK := Vector2(2.3, 7.0)                 # the aisle between LINE 3 and LINE 2 (x)
 const ROLL_PITCH := 0.11                        # a roller every ...
 const MOTOR_GAP := 3.0                          # LINE 4's zone motors
-const EDS_AT := Vector3(8.2, 0.0, -12.0)        # the screening machine (the hopper) over LINE 1 and 2 (its middle, on the floor)
+const EDS_AT := Vector3(8.2, 0.0, -22.25)       # the screening machine (the hopper) over LINE 1 and 2 (its middle, on the floor)
 const EDS_LEN := 2.8                            # along the lines
 const EDS_X := Vector2(6.95, 9.45)              # its body (x)
-const EDS_LOW := 0.85                           # its body's underside (it stands on legs)
+const EDS_LOW := 0.45                           # its body's underside (it stands on short legs, the belts through it)
 const EDS_H := 3.9                              # its top
-const EDS_SCREEN := Vector3(6.55, 1.62, -11.0)  # its monitor's face, on an arm out over the aisle
+const EDS_SCREEN := Vector3(6.55, 1.62, -21.55) # its monitor's face, on an arm out over the aisle
 const EDS_SCREEN_YAW := -PI / 2                 # (facing -X, the aisle)
-const DUCT := Rect2(-12.55, -31.05, 1.1, 30.1)  # the duct along the west half
-const CROSS_DUCT := Rect2(X0, -33.65, X1 - X0, 1.3)     # the duct across the back (no hanger goes through it)
-const CROSS_TRAYS := [Rect2(X0, -20.85, X1 - X0, 0.7), Rect2(X0, -40.35, X1 - X0, 0.7)]
-const DESK_X := Vector2(13.12, 13.92)           # the line control desk on the far deck, against its west railing (x),
-const DESK_Z := Vector2(-18.7, -24.4)           # (z: its south and north ends)
+const DUCT := Rect2(-12.55, Z0 + 0.95, 1.1, -Z0 - 1.9)   # the duct along the west half
+const CROSS_DUCT := Rect2(X0, -26.0, X1 - X0, 1.3)       # the duct across the floor (no hanger goes through it)
+const CROSS_TRAYS := [Rect2(X0, -14.35, X1 - X0, 0.7), Rect2(X0, -29.85, X1 - X0, 0.7)]
+const DESK := Rect2(3.0, SOUTH + 0.12, 4.1, 0.8)  # the line control desk on the deck against its north railing (x 3.0..7.1)
 const STATIONS := [                              # each line's control panel on that desk: its foot (on the deck), its yaw
-	[Vector3(13.6, DECK_Y, -19.45), PI / 2],     # (the panel faces +Z turned: east, at the operator, who looks west
-	[Vector3(13.6, DECK_Y, -20.5), PI / 2],      # over it into the hall); LINE 1 at the south end
-	[Vector3(13.6, DECK_Y, -21.55), PI / 2],
-	[Vector3(13.6, DECK_Y, -22.6), PI / 2]]
-const FAR_DOOR := Vector3(5.3, 0.0, Z0)          # the dark double door at the aisle's far end
+	[Vector3(6.55, DECK_Y, SOUTH + 0.52), 0.0],  # (the panel faces south, at the operator, who looks north over it
+	[Vector3(5.55, DECK_Y, SOUTH + 0.52), 0.0],  # onto the floor); LINE 1 at the east end, as the lines lie
+	[Vector3(4.55, DECK_Y, SOUTH + 0.52), 0.0],
+	[Vector3(3.55, DECK_Y, SOUTH + 0.52), 0.0]]
+const FAR_DOOR := Vector3(4.65, 0.0, Z0)         # the dark double door at the aisle's far end
 
 var _keep_out: Array[Rect2] = []        # floor no leg may stand on (the stair, machines...)
 var _no_support: Array[Rect2] = []      # where a line needs no support of its own (the screening machine carries it)
@@ -849,7 +880,7 @@ var _holes: Array = []                  # line holes in the long walls: {x, z, w
 var scan_points: Array = []             # per line: {s, side, pos, label, lamp, stop} (its scan station; the story's hold)
 
 
-## The lines' centre lines (the belts' tops), each from inside the south wall to inside the west or east wall.
+## The lines' centre lines (the belts' tops), each from inside the far wall to inside the west or east wall.
 static func line_paths() -> Dictionary:
 	var out := {}
 	for i in LINE_X.size():
@@ -862,47 +893,37 @@ static func _radius(n: int) -> float:
 	return R_IN + (float(LINE_X[0]) - float(LINE_X[n]) if n < 2 else float(LINE_X[n]) - float(LINE_X[3]))
 
 
-## Line `n`'s path: level out of the south wall (the east pair at EAST_LO, the west pair at LINE_LO), a climb with a
-## vertical curve at either end (EAST_RISE / WEST_RISE), level at LINE_HI, down again (EAST_FALL / WEST_FALL) to
-## SCAN_Y, level to the turn (E_TURN / W_TURN), a quarter turn (east / west) and straight on into the side wall.
+## Line `n`'s path: level at LINE_HI in through the far wall going south, down (FALL_E / FALL_W, a vertical curve at
+## either end) to SCAN_Y, level to TURN_Z, a quarter turn (east: left; west: right) and straight on into the side wall.
 static func _line_path(n: int) -> Array:
 	var east := n < 2
-	var y0: float = EAST_LO if east else LINE_LO
-	var rise: Vector2 = EAST_RISE if east else WEST_RISE
-	var fall: Vector2 = EAST_FALL if east else WEST_FALL
-	var turn_z: float = E_TURN if east else W_TURN
+	var fall: Vector2 = FALL_E if east else FALL_W
 	var r := _radius(n)
 	var x: float = LINE_X[n]
-	var z0 := Z1 + 0.25
-	var m := (LINE_HI - y0) / (rise.x - rise.y)
-	var m2 := (SCAN_Y - LINE_HI) / (fall.x - fall.y)
-	var segs: Array = [["s", z0 - rise.x - BEND * 0.5]]
+	var z0 := Z0 - 0.25
+	var m := (SCAN_Y - LINE_HI) / (fall.y - fall.x)
+	var segs: Array = [["s", fall.x - BEND * 0.5 - z0]]
 	_bend(segs, 0.0, m)
-	segs.append(["s", rise.x - rise.y - BEND, m * (rise.x - rise.y - BEND)])
+	segs.append(["s", fall.y - fall.x - BEND, m * (fall.y - fall.x - BEND)])
 	_bend(segs, m, 0.0)
-	segs.append(["s", rise.y - fall.x - BEND])
-	_bend(segs, 0.0, m2)
-	segs.append(["s", fall.x - fall.y - BEND, m2 * (fall.x - fall.y - BEND)])
-	_bend(segs, m2, 0.0)
-	segs.append(["s", fall.y - BEND * 0.5 - turn_z])
+	segs.append(["s", TURN_Z - (fall.y + BEND * 0.5)])
 	if east:
-		segs.append(["a", r, 90.0])
+		segs.append(["a", r, -90.0])
 		segs.append(["s", X1 + 0.25 - (x + r)])
 	else:
-		segs.append(["a", r, -90.0])
+		segs.append(["a", r, 90.0])
 		segs.append(["s", (x - r) - (X0 - 0.25)])
-	return _path(Vector3(x, y0, z0), 0.0, segs)
+	return _path(Vector3(x, LINE_HI, z0), 180.0, segs)
 
 
 ## Where line `n`'s side run starts (just out of its turn), its z there, and how far along its path that is.
 static func run_start(n: int) -> Dictionary:
 	var east := n < 2
 	var r := _radius(n)
-	var turn_z: float = E_TURN if east else W_TURN
 	var path := _line_path(n)
-	var s_turn := _s_at_z(path, turn_z)
+	var s_turn := _s_at_z(path, TURN_Z)
 	var x: float = float(LINE_X[n]) + (r if east else -r)
-	return {"s": s_turn + r * PI * 0.5, "x": x, "z": turn_z - r, "dir": 1.0 if east else -1.0}
+	return {"s": s_turn + r * PI * 0.5, "x": x, "z": TURN_Z + r, "dir": 1.0 if east else -1.0}
 
 
 ## How far along line `n` its scan station's hold point is (where the story's bags stop).
@@ -918,10 +939,10 @@ static func _bend(segs: Array, s0: float, s1: float, n := 6) -> void:
 		segs.append(["s", BEND / n, sl * BEND / n])
 
 
-## How far along `path` it first reaches `z` (going north).
+## How far along `path` it first reaches `z` (going south).
 static func _s_at_z(path: Array, z: float) -> float:
 	for f: Dictionary in path:
-		if (f.p as Vector3).z <= z:
+		if (f.p as Vector3).z >= z:
 			return f.s
 	return _path_len(path)
 
@@ -929,12 +950,10 @@ static func _s_at_z(path: Array, z: float) -> float:
 func _lines() -> void:
 	var p := line_paths()
 	# what stands on the floor where no leg may go, and where a line rests on a machine
-	_keep_out.append(Rect2(STAIR_X.x - 0.15, STAIR_Z.x - 0.35, STAIR_X.y - STAIR_X.x + 0.3, STAIR_Z.y - STAIR_Z.x + 0.45))
+	_keep_out.append(Rect2(STAIR_X.x - 0.15, STAIR_Z.y - 0.35, STAIR_X.y - STAIR_X.x + 0.3, STAIR_Z.x - STAIR_Z.y + 0.45))
 	_no_support.append(Rect2(EDS_X.x, EDS_AT.z - EDS_LEN * 0.5 - 0.15, EDS_X.y - EDS_X.x, EDS_LEN + 0.3))
-	for pair: int in 2:
-		var az := atr_z(pair)
-		var ax := atr_x(pair)
-		_no_support.append(Rect2(ax.x, az - ATR_LEN * 0.5 - 0.1, ax.y - ax.x, ATR_LEN + 0.2))
+	var ax := atr_x(1)
+	_no_support.append(Rect2(ax.x, atr_z(1) - ATR_LEN * 0.5 - 0.1, ax.y - ax.x, ATR_LEN + 0.2))
 	for i in LINE_X.size():
 		_register(p["l%d" % (i + 1)], float(LINE_W[i]) * 0.5 + 0.15, i + 1)
 	var mats := [_m.case_dark, _m.case_dark, _m.case_navy, _m.case_red, _m.case_red2, _m.case_silver, _m.case_green,
@@ -955,20 +974,18 @@ func _lines() -> void:
 		var st: Array = STATIONS[n]
 		lines[n].build_station(Transform3D(Basis(Vector3.UP, st[1]), st[0]), _m, true)
 	_eds()
-	for pair: int in 2:
-		_tag_reader(pair)
+	_tag_reader(1)
 	for n in LINE_X.size():
 		_scan_station(n, p["l%d" % (n + 1)])
-	# the holes: a pair of lines through each, low in the south wall (from check-in), and in the west and east walls
-	# where the scan runs leave (to airside)
+	# the holes: a pair of lines through each, high in the far wall (from check-in), and in the west and east walls
+	# where the side runs leave (to airside)
 	for pair: Array in [[1, 0], [3, 2]]:
 		var a: int = pair[0]            # (the pair's west line first)
 		var b: int = pair[1]
 		var x0: float = float(LINE_X[a]) - float(LINE_W[a]) * 0.5 - 0.17
 		var x1: float = float(LINE_X[b]) + float(LINE_W[b]) * 0.5 + 0.17
-		var ys: float = EAST_LO if a < 2 else LINE_LO
-		_wall_hole(Vector3((x0 + x1) * 0.5, ys, Z1), x1 - x0, 1.05, PI)
-		_line_sign(Vector3((x0 + x1) * 0.5, ys + 1.12, Z1 - 0.02), PI, "FROM CHECK-IN")
+		_wall_hole(Vector3((x0 + x1) * 0.5, LINE_HI, Z0), x1 - x0, 1.05, 0.0)
+		_line_sign(Vector3((x0 + x1) * 0.5, LINE_HI + 1.12, Z0 + 0.02), 0.0, "FROM CHECK-IN")
 	for pair: int in 2:
 		var na: int = 0 if pair == 0 else 2         # (its lines)
 		var nb: int = 1 if pair == 0 else 3
@@ -984,7 +1001,7 @@ func _lines() -> void:
 		for n in [na, nb]:
 			_line_sign(Vector3(wx + inn * 0.02, SCAN_Y + 0.84, run_start(n).z), yaw, "LINE %d" % (n + 1))
 	for n in LINE_X.size():
-		_line_sign(Vector3(LINE_X[n], (EAST_LO if n < 2 else LINE_LO) + 0.84, Z1 - 0.02), PI, "LINE %d" % (n + 1))
+		_line_sign(Vector3(LINE_X[n], LINE_HI + 0.84, Z0 + 0.02), 0.0, "LINE %d" % (n + 1))
 	_walkway()
 
 
@@ -1006,90 +1023,78 @@ func _line(n: int, path: Array) -> void:
 	ln.belts.append(_conveyor(path, kind, bw, n + 1))
 	var total := _path_len(path)
 	var sz := func(z: float) -> float: return _s_at_z(path, z)
-	var rise: Vector2 = EAST_RISE if east else WEST_RISE
-	var fall: Vector2 = EAST_FALL if east else WEST_FALL
-	var up := sz.call(rise.x) as float          # where the climb begins
-	var hi0 := sz.call(rise.y) as float         # the high run
-	var hi1 := sz.call(fall.x) as float
+	var fall: Vector2 = FALL_E if east else FALL_W
+	var down := sz.call(fall.x) as float        # where it starts down
 	var low := sz.call(fall.y) as float         # down at working height again
 	var rs := run_start(n)
-	var run: float = rs.s                       # out of the turn: the scan run to the side wall
+	var run: float = rs.s                       # out of the turn: the side run to the wall
 	var scan := scan_s(n)
-	# the side its fittings go on (+1 its left): the aisle's (LINE 2 and 3), the far one (1 and 4) going north; out of the
-	# turn that is the side of each line's scan station
-	var out_side: float = [-1.0, 1.0, -1.0, 1.0][n]
+	var turn := sz.call(TURN_Z) as float
+	# the side its fittings go on (+1 its left): the aisle's (LINE 2 and 3), the far one (1 and 4) going south; out of
+	# the turn that is the side of each line's scan station
+	var out_side: float = [1.0, -1.0, 1.0, -1.0][n]
 	var drives: Array[float] = []
 	var beacons: Array[float] = []
-	# a pull cord down the scan run on the station's side (and along the low part out of the south wall)
+	# a pull cord down the side run on the station's side, and along the low run before the turn
 	_pull_cord(path, run + 0.4, total - 0.8, out_side, hw + (0.05 if n == 1 else 0.08))
+	var avoid := EDS_AT.z if east else atr_z(1)
+	var avoid_len := EDS_LEN if east else ATR_LEN
 	match n:
 		0, 1:
 			ln.populate()
-			_pull_cord(path, sz.call(-0.8), sz.call(EDS_AT.z + EDS_LEN * 0.5 + 0.6), out_side, hw + 0.08)
-			_pull_cord(path, sz.call(EDS_AT.z - EDS_LEN * 0.5 - 0.6), up, out_side, hw + 0.08)
-			drives.assign([sz.call(-6.0 - n), (hi0 + hi1) * 0.5, total - 3.0])
+			drives.assign([down * 0.5, turn + 0.2, total - 3.0])
 			for ds in drives:
 				_drive_under(_at_s(path, ds), -0.4 if n == 0 else -0.3)
-			if n == 0:
-				var k := 0
-				var s: float = sz.call(-1.6)
-				while s < total - 3.0:
-					var z := (_at_s(path, s).p as Vector3).z
-					if absf(z - EDS_AT.z) > EDS_LEN * 0.5 + 0.4 and absf(z - atr_z(0)) > ATR_LEN * 0.5 + 0.4 and absf(s - scan) > 1.6:
-						_sticker(_at_s(path, s), out_side, -0.15, k % 2 == 0, bw - 0.01)
-					s += 6.5
-					k += 1
-			beacons.assign([sz.call(-3.2 + n * 0.8), (hi0 + hi1) * 0.5 + 1.5 * n, total - 2.2 - n * 0.6])
+			beacons.assign([down * 0.4 + n * 0.8, sz.call(EDS_AT.z - EDS_LEN * 0.5 - 0.9), total - 2.2 - n * 0.6])
 		2:
-			# a red suitcase low on the left, nearest the stairs' door
-			var s_red: float = sz.call(-2.9)
-			ln.add_bag(s_red, {"a": 0.06, "y": 0.12, "sz": Vector3(0.48, 0.28, 0.72), "mat": _m.case_red, "ribbed": true})
-			ln.populate([Vector2(s_red, s_red)])
-			_pull_cord(path, sz.call(-0.8), up, out_side, hw + 0.08)
-			drives.assign([sz.call(-2.2), (hi0 + hi1) * 0.5, total - 2.5])
+			ln.populate()
+			_pull_cord(path, low + 0.3, sz.call(atr_z(1) - ATR_LEN * 0.5 - 0.5), out_side, hw + 0.08)
+			drives.assign([down * 0.5, turn + 0.4, total - 2.5])
 			for ds in drives:
 				_drive_under(_at_s(path, ds), -0.4)
-			var k := 0
-			var s: float = sz.call(-1.4)
-			while s < total - 3.0:
-				var z := (_at_s(path, s).p as Vector3).z
-				if absf(z - atr_z(1)) > ATR_LEN * 0.5 + 0.4 and absf(s - scan) > 1.6:
-					_sticker(_at_s(path, s), out_side, -0.15, k % 2 == 0, bw - 0.01)
-				s += 6.5
-				k += 1
-			beacons.assign([sz.call(-9.5), (hi0 + hi1) * 0.5, total - 2.0])
+			beacons.assign([down * 0.6, low + 0.5, total - 2.0])
 		_:
 			ln.populate()
-			# a gearmotor every zone on its far side, from the top of its climb down to the tag reader (it reaches 0.5 m
-			# back along the line from `s`): the beacons go between them
-			var s: float = hi0 - 0.8
+			# a gearmotor every zone on its far side along the high run and down the fall (it reaches 0.5 m back along
+			# the line from `s`): the beacons go between them
+			var s: float = 1.2
 			var k := 0
-			while s < sz.call(atr_z(1) + ATR_LEN * 0.5 + 0.6):
+			while s < low - 0.6:
 				_side_motor(_at_s(path, s), out_side, hw)
 				if k % 3 == 0:
 					drives.append(s)
 				k += 1
 				s += MOTOR_GAP
-			beacons.assign([sz.call(-7.0), hi0 + 1.5 * MOTOR_GAP, total - 2.6])
-	_photo_eyes(path, [sz.call(-1.5), (hi0 + hi1) * 0.5, scan + 0.45, total - 1.4], hw + 0.04, 0.12)
+			beacons.assign([1.2 + MOTOR_GAP * 0.5, low + 0.6, total - 2.6])
+	if kind != "roller":
+		# warning stickers along its outer face (not on the machines, the turn or the scan spot)
+		var k := 0
+		var s: float = 1.4
+		while s < total - 3.0:
+			var z := (_at_s(path, s).p as Vector3).z
+			if absf(z - avoid) > avoid_len * 0.5 + 0.4 and absf(s - scan) > 1.6 and (s < turn - 0.3 or s > run + 0.3):
+				_sticker(_at_s(path, s), out_side, -0.15, k % 2 == 0, bw - 0.01)
+			s += 6.5
+			k += 1
+	_photo_eyes(path, [1.5, low + 0.4, scan + 0.45, total - 1.4], hw + 0.04, 0.12)
 	# beacons on that side, emitters along it
 	for bsv in beacons:
 		ln.add_beacon(_on(_at_s(path, bsv), Vector2(out_side * (hw + 0.14), 0.12)), _m)
-	ln.add_emitter((_at_s(path, sz.call(-1.2)).p as Vector3) + Vector3(0, 0.1, 0), -12.0)
-	var e: float = sz.call(-4.0)
+	ln.add_emitter((_at_s(path, 1.2).p as Vector3) + Vector3(0, 0.1, 0), -12.0)
+	var e: float = 4.0
 	while e < total - 2.0:
 		ln.add_emitter((_at_s(path, e).p as Vector3) + Vector3(0, 0.1, 0))
 		e += 9.0
 	for ds in drives:
 		ln.add_drive((_at_s(path, ds).p as Vector3) + Vector3(0, -0.4, 0))
-	var _l := low       # (kept for reading: where each line is down at working height again)
 
 
-## The tag reader over a pair (0 east, 1 west): where it stands (z, its middle) and its body (x).
+## The tag reader on the west pair's low run (pair 1): where it stands (z, its middle) and its body (x). The east pair
+## (pair 0) has none: the screening machine reads its tags (atr_z(0) is the machine's middle).
 static func atr_z(pair: int) -> float:
-	var fall: Vector2 = EAST_FALL if pair == 0 else WEST_FALL
-	var turn_z: float = E_TURN if pair == 0 else W_TURN
-	return (fall.y - BEND * 0.5 + turn_z) * 0.5
+	if pair == 0:
+		return EDS_AT.z
+	return (FALL_W.y + BEND * 0.5 + TURN_Z) * 0.5
 
 
 static func atr_x(pair: int) -> Vector2:
@@ -1161,7 +1166,7 @@ func _scan_station(n: int, path: Array) -> void:
 	var ln := lines[n]
 	var hw: float = float(LINE_W[n]) * 0.5
 	var s := scan_s(n)
-	var side: float = [-1.0, 1.0, -1.0, 1.0][n]
+	var side: float = [1.0, -1.0, 1.0, -1.0][n]
 	var f := _at_s(path, s)
 	var fu := _at_s(path, s - 1.05)
 	var lside := Vector3((f.l as Vector3).x, 0, (f.l as Vector3).z).normalized() * side     # (out from the line)
@@ -1232,39 +1237,32 @@ func _scan_station(n: int, path: Array) -> void:
 	scan_points.append({"s": s, "side": side, "pos": spot, "label": lab, "lamp": lamp_m, "lamp_mesh": lamp, "stop": stop, "root": root})
 
 
-## The line control desk on the far deck's west edge: a long steel console against the railing (the four panels stand
-## on it, built by each BhsLine), a monitor, a phone, a binder, a mug, a chair, the desk's plate hung over it.
+## The line control desk on the deck's north edge: a long steel console against the railing (the four panels stand on
+## it, built by each BhsLine), a monitor, a phone, a binder, a mug, a chair, the desk's plate hung over it.
 func _line_desk() -> void:
 	var y := DECK_Y
-	var cx := (DESK_X.x + DESK_X.y) * 0.5
-	var cz := (DESK_Z.x + DESK_Z.y) * 0.5
-	var w := DESK_X.y - DESK_X.x
-	var d := DESK_Z.x - DESK_Z.y
+	var cx := DESK.get_center().x
+	var cz := DESK.get_center().y
+	var w := DESK.size.x
+	var d := DESK.size.y
 	var top := 0.92
 	_solid(_m.cabinet, Vector3(cx, y + top * 0.5, cz), Vector3(w, top, d))
 	_box(_m.steel_dark, Vector3(cx, y + top + 0.015, cz), Vector3(w + 0.06, 0.03, d + 0.06))
-	_box(_m.black, Vector3(DESK_X.y + 0.002, y + 0.06, cz), Vector3(0.004, 0.1, d - 0.04))
+	_box(_m.black, Vector3(cx, y + 0.06, DESK.end.y + 0.002), Vector3(w - 0.04, 0.1, 0.004))
 	for k in 5:
-		_box(_m.steel_dark, Vector3(DESK_X.y + 0.003, y + top * 0.5, DESK_Z.x - 0.05 - k * (d - 0.1) / 4.0), Vector3(0.004, top - 0.12, 0.012))
-	# the monitor at the north end showing the four lines, a phone, a binder, a mug
-	var mz := DESK_Z.y + 0.55
-	_box(_m.black, Vector3(cx - 0.05, y + top + 0.29, mz), Vector3(0.06, 0.36, 0.52))
-	_box(Mats.emissive(Color(0.05, 0.12, 0.14), 0.7), Vector3(cx - 0.015, y + top + 0.29, mz), Vector3(0.004, 0.31, 0.46))
-	_rod(_m.steel, Vector3(cx - 0.08, y + top + 0.03, mz), Vector3(cx - 0.08, y + top + 0.12, mz), 0.02)
-	var ml := _label("BHS LINE CONTROL\nL1  L2  L3  L4", Vector3(cx - 0.012, y + top + 0.29, mz), PI / 2, 40, Color(1, 1, 1), 0.0013, "lcd")
+		_box(_m.steel_dark, Vector3(DESK.end.x - 0.05 - k * (w - 0.1) / 4.0, y + top * 0.5, DESK.end.y + 0.003), Vector3(0.012, top - 0.12, 0.004))
+	# the monitor at the west end showing the four lines, a phone, a binder, a mug
+	var mx := DESK.position.x + 0.3
+	_box(_m.black, Vector3(mx, y + top + 0.29, cz - 0.05), Vector3(0.52, 0.36, 0.06))
+	_box(Mats.emissive(Color(0.05, 0.12, 0.14), 0.7), Vector3(mx, y + top + 0.29, cz - 0.015), Vector3(0.46, 0.31, 0.004))
+	_rod(_m.steel, Vector3(mx, y + top + 0.03, cz - 0.08), Vector3(mx, y + top + 0.12, cz - 0.08), 0.02)
+	var ml := _label("BHS LINE CONTROL\nL1  L2  L3  L4", Vector3(mx, y + top + 0.29, cz - 0.012), 0.0, 40, Color(1, 1, 1), 0.0013, "lcd")
 	ml.modulate = Color(0.55, 0.95, 1.0)
 	Geo.fit(ml, 0.4, 0.26)
-	_box(_m.black, Vector3(cx + 0.18, y + top + 0.06, DESK_Z.x - 0.25), Vector3(0.2, 0.06, 0.22))
-	_box(_m.case_blue, Vector3(cx + 0.05, y + top + 0.05, DESK_Z.y + 1.25), Vector3(0.3, 0.07, 0.24))
-	OfficeKit.mug(self, Vector3(cx + 0.25, y + top + 0.01, DESK_Z.y + 1.0))
-	OfficeKit.steel_chair(self, Vector3(DESK_X.y + 0.8, y, DESK_Z.y + 0.75), -PI / 2 + 0.5)      # (pushed off to the end, clear of the operators' spots)
-	# the plate hung over it, facing the operator
-	var py := y + 2.35
-	_rod(_m.steel, Vector3(cx + 0.2, y + 3.2, cz), Vector3(cx + 0.2, py + 0.16, cz), 0.008)
-	_box(_m.black, Vector3(cx + 0.2, py, cz), Vector3(0.02, 0.3, 1.9))
-	var pl := _label("LINE CONTROL · 라인 운영", Vector3(cx + 0.212, py, cz), PI / 2, 56, Color(0.92, 0.92, 0.88), 0.0028, "sign")
-	pl.outline_size = 0
-	Geo.fit(pl, 1.7, 0.22)
+	_box(_m.black, Vector3(DESK.end.x - 0.22, y + top + 0.06, cz + 0.18), Vector3(0.22, 0.06, 0.2))
+	_box(_m.case_blue, Vector3(DESK.position.x + 0.95, y + top + 0.05, cz + 0.05), Vector3(0.24, 0.07, 0.3))
+	OfficeKit.mug(self, Vector3(DESK.position.x + 0.75, y + top + 0.01, cz + 0.25))
+	OfficeKit.steel_chair(self, Vector3(DESK.position.x - 0.6, y, cz + 0.9), PI + 0.5)      # (pushed off to the west end, clear of the operators' spots)
 
 
 ## A line's conveyor along `path` (the belt's or the rollers' top), its frame by `kind`:
@@ -1406,7 +1404,7 @@ func _support(f: Dictionary, lm: Material, lo: float, hi: float, half: float, id
 			if _above_taken(t.x, t.z, c.y + hi, id):
 				return
 		for t in tops:
-			_rod(_m.steel, t, Vector3(t.x, _hang_top(t.x, t.z), t.z), 0.012)
+			_rod(_m.steel, t, Vector3(t.x, _hang_top(t.x, t.z, c.y + hi), t.z), 0.012)
 			_rod(_m.steel_dark, t + Vector3(0, 0.03, 0), t + Vector3(0, 0.11, 0), 0.022)
 		_bar(_m.steel, tops[0] - Vector3(0, 0.03, 0), tops[1] - Vector3(0, 0.03, 0), 0.05, 0.05)
 		return
@@ -1457,8 +1455,8 @@ func _side_motor(f: Dictionary, sgn: float, hw: float) -> void:
 
 
 ## The screening machine (EDS-2) as the photo's rusting hopper: a big steel box on four legs over LINE 1 and LINE 2
-## where they run level, the lines going in through lead-curtained mouths in its south face and out of its north
-## face; stiffener ribs, a bolted hatch, a ladder up its east end, a chute and pipes on top, an orange beacon on top
+## where they run level, the lines going in through lead-curtained mouths in its north face and out of its south
+## face (2026-12-14: they run south now); stiffener ribs, a bolted hatch, a ladder up its east end, a chute and pipes on top, an orange beacon on top
 ## at its west end ("EdsLamp", the story's alarm) and a red one on its south face, its plate, and the operator's
 ## monitor on an arm out over the aisle (EDS_SCREEN).
 func _eds() -> void:
@@ -1500,8 +1498,8 @@ func _eds() -> void:
 	for n in 2:
 		var lx: float = LINE_X[n]
 		var mw: float = float(LINE_W[n]) + 0.24
-		var my0 := EAST_LO - 0.08
-		var my1 := EAST_LO + 0.72
+		var my0 := SCAN_Y - 0.08
+		var my1 := SCAN_Y + 0.72
 		for sz: float in [z0, z1]:
 			var nn := 1.0 if sz > c.z else -1.0
 			_box(_m.void, Vector3(lx, (my0 + my1) * 0.5, sz + nn * 0.004), Vector3(mw, my1 - my0, 0.01))
@@ -1540,8 +1538,8 @@ func _eds() -> void:
 	_box(_m.rust_dark, Vector3(cx + 0.3, y1 + 0.72, c.z - 0.3), Vector3(1.2, 0.06, 1.1))
 	_rod(_m.rust, Vector3(cx - 0.6, y1, c.z + 0.7), Vector3(cx - 0.6, y1 + 0.9, c.z + 0.7), 0.12)
 	_rod(_m.rust_dark, Vector3(cx - 0.6, y1 + 0.9, c.z + 0.7), Vector3(cx - 0.6, y1 + 0.95, c.z + 0.7), 0.16)
-	_rod(_m.pipe, Vector3(cx + 0.9, y1 + 0.2, c.z + 0.9), Vector3(cx + 0.9, y1 + 0.2, Z1 - 0.2), 0.07)
-	_rod(_m.pipe, Vector3(cx + 0.9, y1 + 0.2, c.z + 0.9), Vector3(cx + 0.9, y1, c.z + 0.9), 0.07)
+	_rod(_m.pipe, Vector3(cx + 0.9, y1 + 0.2, c.z - 0.9), Vector3(cx + 0.9, y1 + 0.2, Z0 + 0.2), 0.07)
+	_rod(_m.pipe, Vector3(cx + 0.9, y1 + 0.2, c.z - 0.9), Vector3(cx + 0.9, y1, c.z - 0.9), 0.07)
 	# the beacons: orange on top at its west end (the status lamp, the story's alarm), red on its south face
 	var lp := _beacon(Vector3(x0 + 0.25, y1, z1 - 0.3), _m.orange, BEACON, 1.3)
 	lp.name = "EdsLamp"
@@ -1588,16 +1586,14 @@ func _beacon_side(at: Vector3, yaw: float, mat: Material, col: Color, energy: fl
 func _walkway() -> void:
 	var cx := (WALK.x + WALK.y) * 0.5
 	for j in FIT_Z.size():
-		if FIT_Z[j] > -10.0:
-			continue                    # (none over the stair tower's flights)
-		_fitting(Vector3(cx, 6.1, FIT_Z[j]), j == 4 or j == 6, false)
+		_fitting(Vector3(cx, 6.1, FIT_Z[j] - 1.0), j != 2, false)      # (the first over the deck)
 	_far_door()
 
 
 ## The control room's vent (2026-12-12, user: "환풍구로 나가게 하고싶어" — B1 is left through it): a louvred grille low in
 ## the room's south wall (the hall's), a galvanised duct VENT_W x VENT_H behind it running DUCT_LEN south (too low to
 ## stand in: you go through crouched) to a square shaft going up, a ladder up its far wall into the dark, a faint cold
-## light far up. The duct and shaft are sealed (no hall light reaches in: the flashlight, a red glow at the mouth, the
+## light far up. The duct and shaft are sealed (no hall light reaches in: the flashlight, a faint glow at the mouth, the
 ## light up the shaft). The grille is shut and solid until a story opens it (open_vent); its [E] is off till then.
 func _vent() -> void:
 	var root := Node3D.new()
@@ -1666,7 +1662,7 @@ func _vent() -> void:
 	var up := Geo.omni(root, Vector3(x, SHAFT_H - 0.8, z1 + sh), Color(0.6, 0.7, 0.8), 0.5, 9.0)
 	up.light_specular = 0.2
 	up.light_volumetric_fog_energy = 0.0
-	var mouth := Geo.omni(root, Vector3(x, 0.7, z0 + 0.4), RED, 0.25, 2.6)
+	var mouth := Geo.omni(root, Vector3(x, 0.7, z0 + 0.4), FACTORY, 0.2, 2.6)
 	mouth.light_specular = 0.0
 	mouth.light_volumetric_fog_energy = 0.0
 	Lift._reverb(root, Vector3(x, VENT_H * 0.5, (z0 + z1) * 0.5), Vector3(VENT_W, VENT_H, DUCT_LEN), "RevTight", 0.7)
@@ -1756,161 +1752,140 @@ func _far_door() -> void:
 
 
 # --------------------------------------------------------------------------------------------
-# the photo's middle (2026-12-10): the two catwalks over the lines with bare tubes under them, the stair tower in the
-# aisle with its flight up to the right catwalk, the big rusting pipes along both sides, beacons, steam. None of the
-# catwalks is walked on (the tower's flight is barred at its foot).
+# the plant round the lines: big rusting pipes along the hall, beacons, steam
 func _plant() -> void:
-	var bw := Vector2(BACK_WALK.position.y, BACK_WALK.end.y)
-	_catwalk(LC, LC_Y, [bw], [bw])
-	_catwalk(RC, RC_Y, [Vector2(UP_TOP.z - 0.75, UP_TOP.z + 0.45)], [])
-	# bare tubes under the catwalks' aisle edges (most lit: the photo's light comes from them)
-	for j in FIT_Z.size():
-		var z: float = FIT_Z[j]
-		_fitting(Vector3(LC.end.x - 0.32, LC_Y - 0.4, z + 2.0), j != 3, j == 1, LC_Y - 0.3)
-		if z > RC.position.y + 1.0:
-			_fitting(Vector3(RC.position.x + 0.3, RC_Y - 0.4, z + 1.0), j != 2, j == 0, RC_Y - 0.3)
-	_fitting(Vector3(LC.end.x - 0.32, LC_Y - 0.4, -1.8), true, false, LC_Y - 0.3)
-	_tower()
-	# the big pipes: left over the lift's aisle, right under the right catwalk's edge
-	_big_pipe(0.4, 3.6, 0.3)
-	_big_pipe(9.95, 4.7, 0.3)
-	# beacons: one on the left catwalk's railing over the aisle, one on the BHS column's side
-	_beacon(Vector3(LC.end.x - 0.03, LC_Y + 1.125, -14.0), _m.orange, BEACON, 1.0)
-	_beacon_side(Vector3(-2.25 + COL * 0.5, 2.7, -9.3), PI / 2, _m.orange, BEACON, 0.9)
-	# steam: out of a floor drain behind the tower (north of it, by the west lines), by a pipe stub east of LINE 1, near
-	# the far door
-	_drain(Vector3(4.3, 0, -13.5))
-	_steam(Vector3(4.3, 0.05, -13.5), 1.0)
-	_rod(_m.rust, Vector3(10.45, 0, -22.0), Vector3(10.45, 0.55, -22.0), 0.09)
-	_rod(_m.rust_dark, Vector3(10.45, 0.55, -22.0), Vector3(10.45, 0.6, -22.0), 0.12)
-	Geo.blocker(self, Vector3(10.45, 0.3, -22.0), Vector3(0.24, 0.6, 0.24))
-	_steam(Vector3(10.45, 0.6, -22.0), 0.7)
+	# the big pipes high along both sides of the aisle (over the deck too: clear of heads there)
+	for bp: Vector2 in BIG_PIPES:
+		_big_pipe(bp.x, bp.y, 0.3, PIPE_UP_Z)
+	# beacons: one on the BHS column's side over the deck, one on the column behind the west lines
+	_beacon_side(Vector3(-2.25 + COL * 0.5, 4.4, -9.3), PI / 2, _m.orange, BEACON, 0.9)
+	_beacon_side(Vector3(-2.25 + COL * 0.5, 2.7, -24.5), PI / 2, _m.orange, BEACON, 1.0)
+	# steam: out of a floor drain in the aisle by the lobby's opening, by a pipe stub behind the east lines, near the
+	# far door
+	_drain(Vector3(4.3, 0, -15.6))
+	_steam(Vector3(4.3, 0.05, -15.6), 1.0)
+	_rod(_m.rust, Vector3(13.3, 0, -23.4), Vector3(13.3, 0.55, -23.4), 0.09)
+	_rod(_m.rust_dark, Vector3(13.3, 0.55, -23.4), Vector3(13.3, 0.6, -23.4), 0.12)
+	Geo.blocker(self, Vector3(13.3, 0.3, -23.4), Vector3(0.24, 0.6, 0.24))
+	_steam(Vector3(13.3, 0.6, -23.4), 0.7)
 	_drain(FAR_STEAM)
 	_steam(FAR_STEAM + Vector3(0, 0.05, 0), 0.8)
 
 
-## A catwalk over the lines at `y` across rect `r` (along z): a rusting grating on edge channels and joists, hung
-## from the slab by rods, a rusting railing each side (broken at `gaps_w` on its west side and `gaps_e` on its east,
-## z ranges) and across its ends.
-func _catwalk(r: Rect2, y: float, gaps_w: Array, gaps_e: Array) -> void:
-	var c := Vector3(r.get_center().x, y, r.get_center().y)
-	_real(_m.grating, c + Vector3(0, -0.02, 0), Vector3(r.size.x, 0.04, r.size.y))
-	for sx: float in [r.position.x + 0.04, r.end.x - 0.04]:
-		_box(_m.rust_dark, Vector3(sx, y - 0.17, c.z), Vector3(0.08, 0.26, r.size.y))
-	var z := r.position.y + 0.6
-	while z < r.end.y - 0.3:
-		_box(_m.rust_dark, Vector3(c.x, y - 0.12, z), Vector3(r.size.x - 0.1, 0.14, 0.06))
-		z += 1.2
-	Geo.blocker(self, c + Vector3(0, -0.15, 0), Vector3(r.size.x, 0.3, r.size.y))
-	# hangers to the slab, a pair every 3 m (none through the ducts or the trays across)
-	z = r.position.y + 0.9
-	while z < r.end.y:
-		var q := Vector2(c.x, z)
-		var clear := not CROSS_DUCT.grow(0.15).has_point(q)
-		for tr: Rect2 in CROSS_TRAYS:
-			if tr.grow(0.1).has_point(q):
-				clear = false
-		if clear:
-			for sx: float in [r.position.x + 0.04, r.end.x - 0.04]:
-				_rod(_m.steel, Vector3(sx, y - 0.1, z), Vector3(sx, HT - 0.3, z), 0.014)
-		z += 3.0
-	var mat: Material = _m.rust_rail
-	for side in 2:
-		var x: float = r.position.x + 0.03 if side == 0 else r.end.x - 0.03
-		var gaps: Array = gaps_w if side == 0 else gaps_e
-		var z0 := r.position.y
-		for g: Vector2 in gaps:
-			_railing(Vector3(x, y, z0), Vector3(x, y, g.x), mat)
-			z0 = g.y
-		_railing(Vector3(x, y, z0), Vector3(x, y, r.end.y), mat)
-	for ez: float in [r.position.y + 0.03, r.end.y - 0.03]:
-		_railing(Vector3(r.position.x, y, ez), Vector3(r.end.x, y, ez), mat)
+# --------------------------------------------------------------------------------------------
+# the lobby (LOBBY): its north wall with the wide opening onto the floor, the deck over it (a concrete slab, its
+# underside the lobby's ceiling) with its railings and the line desk, the stair up to it, the lobby's own lights
+func _lobby() -> void:
+	var r := LOBBY
+	var x0 := r.position.x
+	var x1 := r.end.x
+	var zn := r.position.y
+	var wt := WALL_T
+	var wz := zn + wt * 0.5              # (the wall's north face on SOUTH)
+	# the north wall up to the deck's underside, the opening in it
+	for seg: Vector2 in [Vector2(x0, LOBBY_OPEN.x), Vector2(LOBBY_OPEN.y, x1)]:
+		Geo.box(self, Vector3((seg.x + seg.y) * 0.5, LOBBY_H * 0.5, wz), Vector3(seg.y - seg.x, LOBBY_H, wt), _m.hallway)
+	# a steel frame round the opening, hazard stripes on its posts
+	for sx: float in [LOBBY_OPEN.x, LOBBY_OPEN.y]:
+		_box(_m.steel_dark, Vector3(sx, LOBBY_H * 0.5, wz), Vector3(0.12, LOBBY_H, wt + 0.04))
+		_box(_m.hazard, Vector3(sx, 0.5, wz), Vector3(0.14, 1.0, wt + 0.06))
+	_box(_m.steel_dark, Vector3((LOBBY_OPEN.x + LOBBY_OPEN.y) * 0.5, LOBBY_H - 0.1, wz), Vector3(LOBBY_OPEN.y - LOBBY_OPEN.x + 0.12, 0.2, wt + 0.04))
+	_box(_m.hazard, Vector3((LOBBY_OPEN.x + LOBBY_OPEN.y) * 0.5, LOBBY_H - 0.26, zn - 0.005), Vector3(LOBBY_OPEN.y - LOBBY_OPEN.x - 0.1, 0.12, 0.012))
+	# the deck: a concrete slab (its underside the lobby's ceiling) with a steel plate floor, the hole over the stair
+	var slab := DECK_Y - LOBBY_H
+	var hole := STAIR_HOLE
+	for rr: Rect2 in [Rect2(x0, zn, hole.position.x - x0, -zn), Rect2(hole.position.x, zn, x1 - hole.position.x, hole.position.y - zn),
+			Rect2(hole.position.x, hole.end.y, x1 - hole.position.x, -hole.end.y)]:
+		if rr.size.x <= 0.01 or rr.size.y <= 0.01:
+			continue
+		var c := Vector3(rr.get_center().x, LOBBY_H + slab * 0.5, rr.get_center().y)
+		Geo.box(self, c, Vector3(rr.size.x, slab, rr.size.y), _m.ceiling)
+		_box(_m.deck_plate, Vector3(c.x, DECK_Y + 0.004, c.z), Vector3(rr.size.x, 0.008, rr.size.y))
+	# its edge: a steel band along the north face, the railings (none across where the stair arrives)
+	_box(_m.steel_dark, Vector3((x0 + x1) * 0.5, LOBBY_H + slab * 0.5, zn - 0.01), Vector3(x1 - x0, slab + 0.04, 0.02))
+	var y := DECK_Y
+	# (open where the gantry's walks W1 and E1 leave it north)
+	_railing(Vector3(BhsGantry.W1.end.x + 0.02, y, zn + 0.05), Vector3(BhsGantry.E1.position.x - 0.02, y, zn + 0.05))
+	_railing(Vector3(x0 + 0.05, y, zn + 0.05), Vector3(x0 + 0.05, y, -0.05))
+	_railing(Vector3(hole.position.x - 0.04, y, hole.position.y), Vector3(hole.position.x - 0.04, y, hole.end.y))
+	_railing(Vector3(hole.position.x - 0.04, y, hole.end.y + 0.04), Vector3(x1 - 0.05, y, hole.end.y + 0.04))
+	_stair()
+	# the lobby's lights: twin-tube fittings close under the slab (one dead), a fill
+	for f: Array in [[Vector3(0.3, LOBBY_H - 0.2, -3.0), true], [Vector3(4.6, LOBBY_H - 0.2, -3.2), true],
+			[Vector3(-2.3, LOBBY_H - 0.2, -7.0), false], [Vector3(4.2, LOBBY_H - 0.2, -8.0), true]]:
+		_fitting(f[0], f[1], false, LOBBY_H, 2.6, 7.0)
+	var fill := Geo.omni(self, Vector3(2.4, 1.8, -5.0), Color(0.6, 0.7, 0.7), 0.35, 9.0)
+	fill.light_specular = 0.0
+	fill.light_volumetric_fog_energy = 0.0
+	# the deck: a light over its west half (the aisle.s first fitting is over the desk)
+	_fitting(Vector3(-1.0, FIT_Y, -4.5), true, false)
+	# what stands on the deck: tub stacks, a roll cage, two cases (BhsZones puts a rack along its south wall)
+	for p in [Vector3(-3.3, y, -0.6), Vector3(-2.7, y, -0.6), Vector3(-3.0, y, -1.2)]:
+		for k in 7:
+			_box(_m.tub, p + Vector3(0, 0.11 + k * 0.085, 0), Vector3(0.55, 0.2, 0.4))
+		Geo.blocker(self, p + Vector3(0, 0.35, 0), Vector3(0.58, 0.7, 0.42))
+	_roll_cage(Vector3(4.6, y, -1.0), 0.06)
+	_case(Transform3D(Basis(Vector3.UP, 0.3), Vector3(-1.6, y, -3.2)), Vector3(0.46, 0.27, 0.7), _m.case_navy, true)
+	_case(Transform3D(Basis(Vector3.UP, -0.2), Vector3(-1.1, y, -3.4)), Vector3(0.42, 0.25, 0.62), _m.case_orange, false)
+	Geo.blocker(self, Vector3(-1.35, y + 0.15, -3.3), Vector3(1.1, 0.3, 0.9))
 
 
-## The stair tower in the aisle (TOWER): four posts with cross bracing, a landing at TOWER_Y, its railings; the
-## flight up from the aisle (south) onto it, barred at its foot; the long flight from it up onto the right catwalk; a
-## beacon low on a post.
-func _tower() -> void:
-	var t := TOWER
-	var y := TOWER_Y
-	var c := Vector3(t.get_center().x, y, t.get_center().y)
-	var corners := [Vector2(t.position.x, t.position.y), Vector2(t.end.x, t.position.y), Vector2(t.position.x, t.end.y), Vector2(t.end.x, t.end.y)]
-	for k in corners.size():
-		var p: Vector2 = corners[k]
-		var px := p.x + (0.05 if k % 2 == 0 else -0.05)
-		var pz := p.y + (0.05 if k < 2 else -0.05)
-		_solid(_m.rust_dark, Vector3(px, (y + 1.1) * 0.5, pz), Vector3(0.1, y + 1.1, 0.1))
-		_box(_m.rust_dark, Vector3(px, 0.01, pz), Vector3(0.24, 0.02, 0.24))
-	# X bracing under the landing on the west and east faces, ties at the north and south
-	for sx: float in [t.position.x + 0.05, t.end.x - 0.05]:
-		_bar(_m.rust_dark, Vector3(sx, 0.25, t.position.y + 0.05), Vector3(sx, y - 0.3, t.end.y - 0.05), 0.04, 0.04)
-		_bar(_m.rust_dark, Vector3(sx, 0.25, t.end.y - 0.05), Vector3(sx, y - 0.3, t.position.y + 0.05), 0.04, 0.04)
-		_bar(_m.rust_dark, Vector3(sx, 1.2, t.position.y + 0.05), Vector3(sx, 1.2, t.end.y - 0.05), 0.05, 0.05)
-	_bar(_m.rust_dark, Vector3(t.position.x + 0.05, 1.2, t.position.y + 0.05), Vector3(t.end.x - 0.05, 1.2, t.position.y + 0.05), 0.05, 0.05)
-	_real(_m.grating, c + Vector3(0, -0.02, 0), Vector3(t.size.x, 0.04, t.size.y))
-	for e in [[Vector3(t.position.x + 0.04, 0, c.z), Vector3(0.08, 0.22, t.size.y)], [Vector3(t.end.x - 0.04, 0, c.z), Vector3(0.08, 0.22, t.size.y)],
-			[Vector3(c.x, 0, t.position.y + 0.04), Vector3(t.size.x, 0.22, 0.08)], [Vector3(c.x, 0, t.end.y - 0.04), Vector3(t.size.x, 0.22, 0.08)]]:
-		var p: Vector3 = e[0]
-		_box(_m.rust_dark, Vector3(p.x, y - 0.13, p.z), e[1])
-	var mat: Material = _m.rust_rail
-	var nx := UP_FOOT.x - 0.5                   # (the north edge's railing stops where the long flight leaves)
-	_railing(Vector3(t.position.x, y, t.position.y), Vector3(nx, y, t.position.y), mat)
-	_railing(Vector3(t.position.x, y, t.position.y), Vector3(t.position.x, y, t.end.y), mat)
-	_railing(Vector3(t.end.x, y, t.position.y + 0.9), Vector3(t.end.x, y, t.end.y), mat)
-	# the flight up from the aisle, its foot barred (a hazard bar on two posts, a chain under it)
-	var fa := Vector3(c.x, 0.0, FLIGHT_FOOT)
-	var fb := Vector3(c.x, y, t.end.y)
-	_flight(fa, fb, t.size.x - 0.2)
-	Geo.blocker(self, Vector3(c.x, 0.95, (fa.z + fb.z) * 0.5), Vector3(t.size.x, 1.9, fa.z - fb.z))
-	for sd: float in [-1.0, 1.0]:
-		_bar(_m.rust_dark, Vector3(c.x + sd * (t.size.x * 0.5 - 0.02), 0, fa.z + 0.25), Vector3(c.x + sd * (t.size.x * 0.5 - 0.02), 1.0, fa.z + 0.25), 0.05, 0.05)
-	_box(_m.hazard, Vector3(c.x, 0.95, fa.z + 0.25), Vector3(t.size.x, 0.1, 0.03))
-	for k in 6:
-		var a := Vector3(c.x - t.size.x * 0.5 + k * t.size.x / 6.0, 0.62 - 0.08 * sin(PI * k / 6.0), fa.z + 0.25)
-		var b := Vector3(c.x - t.size.x * 0.5 + (k + 1) * t.size.x / 6.0, 0.62 - 0.08 * sin(PI * (k + 1) / 6.0), fa.z + 0.25)
-		_rod(_m.steel_dark, a, b, 0.008)
-	Geo.blocker(self, Vector3(c.x, 0.5, fa.z + 0.25), Vector3(t.size.x, 1.0, 0.1))
-	# the long flight from the landing's north edge up onto the right catwalk
-	_flight(UP_FOOT, UP_TOP, 0.9)
-	# a beacon low on the south-west post, under the flight
-	_beacon_side(Vector3(t.position.x + 0.05, 1.55, t.end.y), 0.0, _m.orange, BEACON, 0.9)
-
-
-## A steel stair from `a` (its foot, the middle of its bottom edge) to `b` (the middle of its top edge), `w` wide:
-## channel stringers, grating treads, a rusting handrail each side. Built for looks (no collider).
-func _flight(a: Vector3, b: Vector3, w: float) -> void:
-	var hd := Vector3(b.x - a.x, 0, b.z - a.z)
-	var run := hd.length()
-	var dir := hd / run
-	var side := Vector3.UP.cross(dir).normalized()
-	var rise := b.y - a.y
-	var n := maxi(2, roundi(rise / 0.2))
-	var step := run / n
-	var bs := Basis(side, Vector3.UP, -dir)
+## The stair up to the deck (STAIR_X, rising north from STAIR_Z.x to STAIR_Z.y): steel stringers, grating treads,
+## rusting handrails both sides, a ramp collider.
+func _stair() -> void:
+	var x0 := STAIR_X.x
+	var x1 := STAIR_X.y
+	var zf := STAIR_Z.x
+	var zt := STAIR_Z.y
+	var dz := signf(zt - zf)                     # (-1: it rises north)
+	var run := absf(zt - zf)
+	var n := 16
+	var rise := DECK_Y / n
+	var tread := run / n
 	for i in n:
-		var p := a + dir * (i + 0.5) * step + Vector3(0, (i + 1) * rise / n - 0.02, 0)
-		_real(_m.grating, p, Vector3(w - 0.06, 0.035, step + 0.04), bs)
-		_box(_m.rust_dark, p - dir * (step * 0.5) + Vector3(0, -0.03, 0), Vector3(w - 0.06, 0.04, 0.03), bs)
-	for sd: float in [-1.0, 1.0]:
-		var o := side * sd * w * 0.5
-		_bar(_m.rust_dark, a + o + Vector3(0, -0.12, 0) - dir * 0.05, b + o + Vector3(0, -0.12, 0), 0.04, 0.24)
-		var h0 := a + o + Vector3(0, 1.0, 0)
-		var h1 := b + o + Vector3(0, 1.0, 0)
-		_bar(_m.rust_rail, h0, h1, 0.045, 0.045)
-		_bar(_m.rust_rail, h0 - Vector3(0, 0.5, 0), h1 - Vector3(0, 0.5, 0), 0.035, 0.035)
-		var k := 0.0
-		while k <= 1.001:
-			var p := a.lerp(b, k) + o
+		var z := zf + dz * (i + 0.5) * tread
+		_real(_m.grating, Vector3((x0 + x1) * 0.5, (i + 1) * rise - 0.02, z), Vector3(x1 - x0 - 0.04, 0.035, tread + 0.03))
+	for x in [x0, x1]:
+		_bar(_m.steel, Vector3(x, -0.05, zf - dz * 0.05), Vector3(x, DECK_Y - 0.1, zt), 0.04, 0.26)
+		# handrail: posts and two rails parallel to the pitch line (on the east side the MCC room's wall is beside it)
+		var p0 := Vector3(x, 0.0, zf)
+		var p1 := Vector3(x, DECK_Y, zt)
+		for k in 4:
+			var f := (k + 0.5) / 4.0
+			var p := p0.lerp(p1, f)
 			_bar(_m.rust_rail, p, p + Vector3(0, 1.0, 0), 0.045, 0.045)
-			k += 1.0 / maxf(1.0, ceilf(run / 1.4))
+		_bar(_m.rust_rail, p0 + Vector3(0, 1.0, -dz * 0.3), p1 + Vector3(0, 1.0, 0), 0.045, 0.045)
+		_bar(_m.rust_rail, p0 + Vector3(0, 0.5, -dz * 0.3), p1 + Vector3(0, 0.5, 0), 0.035, 0.035)
+		_bar(_m.rust_rail, p0 + Vector3(0, 0.0, -dz * 0.3), p0 + Vector3(0, 1.0, -dz * 0.3), 0.045, 0.045)
+		Geo.blocker(self, (p0 + p1) * 0.5 + Vector3(0, 0.6, 0), Vector3(0.08, 1.2 + DECK_Y * 0.8, run * 0.95))
+	var body := StaticBody3D.new()
+	body.collision_layer = Geo.LAYER_WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	var ln := sqrt(run * run + DECK_Y * DECK_Y)
+	sh.size = Vector3(x1 - x0, 0.1, ln)
+	cs.shape = sh
+	body.add_child(cs)
+	add_child(body)
+	var ang := atan2(DECK_Y, run)
+	body.rotation.x = -ang * dz                   # (its top end up: toward -Z here)
+	var nrm := Basis(Vector3.RIGHT, body.rotation.x) * Vector3.UP
+	body.position = Vector3((x0 + x1) * 0.5, DECK_Y * 0.5, (zf + zt) * 0.5) - nrm * 0.05
 
 
 ## A big rusting pipe along the hall at `x`, `y` (radius `r`): flanges every 6 m, saddles on hanger rods every 4.5 m
 ## (none through the ducts or trays across), a valve on it near the south.
-func _big_pipe(x: float, y: float, r: float) -> void:
-	_rod(_m.rust, Vector3(x, y, Z1 - 0.15), Vector3(x, y, Z0 + 0.15), r)
+func _big_pipe(x: float, y: float, r: float, z_end := Z0 + 0.15) -> void:
+	_rod(_m.rust, Vector3(x, y, Z1 - 0.15), Vector3(x, y, z_end), r)
+	if z_end > Z0 + 0.5:
+		# the bend up and the riser into the slab, a collar where it goes through
+		_rod(_m.rust_dark, Vector3(x, y - r * 0.3, z_end), Vector3(x, y + r * 0.3, z_end), r + 0.04)
+		_rod(_m.rust, Vector3(x, y, z_end), Vector3(x, HT, z_end), r)
+		_rod(_m.rust_dark, Vector3(x, HT - 0.12, z_end), Vector3(x, HT, z_end), r + 0.08)
+		_rod(_m.rust_dark, Vector3(x, y + 0.9, z_end), Vector3(x, y + 0.96, z_end), r + 0.05)
 	var z := -3.0
-	while z > Z0 + 1.0:
+	while z > z_end + 0.6:
 		_rod(_m.rust_dark, Vector3(x, y, z + 0.03), Vector3(x, y, z - 0.03), r + 0.05)
 		for k in 8:
 			var a := TAU * k / 8.0
@@ -1918,7 +1893,7 @@ func _big_pipe(x: float, y: float, r: float) -> void:
 			_rod(_m.galv, Vector3(x, y, z) + q + Vector3(0, 0, 0.05), Vector3(x, y, z) + q - Vector3(0, 0, 0.05), 0.012)
 		z -= 6.0
 	z = -1.5
-	while z > Z0 + 1.0:
+	while z > z_end + 0.5:
 		var q := Vector2(x, z)
 		var clear := not CROSS_DUCT.grow(0.2).has_point(q)
 		for tr: Rect2 in CROSS_TRAYS:
@@ -1992,7 +1967,7 @@ func _steam(at: Vector3, amount: float) -> void:
 
 
 ## Smoke rising off the floor at `at` (2026-12-11): slower, darker and wider than the steam, it climbs a few metres,
-## spreads and hangs, catching the red light.
+## spreads and hangs, catching the light.
 func _smoke(at: Vector3, amount: float) -> void:
 	if not _m.has("smoke"):
 		var sm := (_m.steam as StandardMaterial3D).duplicate() as StandardMaterial3D
@@ -2009,7 +1984,7 @@ func _smoke(at: Vector3, amount: float) -> void:
 				var nv := clampf(nz.get_noise_2d(px, py) * 0.5 + 0.5, 0.0, 1.0)
 				img.set_pixel(px, py, Color(1, 1, 1, pow(fall, 1.4) * (0.3 + 0.7 * smoothstep(0.25, 0.8, nv))))
 		sm.albedo_texture = ImageTexture.create_from_image(img)
-		sm.emission = Color(0.6, 0.05, 0.035)
+		sm.emission = Color(0.05, 0.05, 0.048)          # (a faint glow of its own, so it reads in the dark)
 		sm.emission_energy_multiplier = 1.0
 		sm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP      # (lit from above and behind, not only face on)
 		sm.backlight_enabled = true
@@ -2078,8 +2053,8 @@ func _smoke_layer() -> void:
 	fm.shader = load("res://shaders/drift_smoke.gdshader")
 	fm.set_shader_parameter("noise", tex)
 	fm.set_shader_parameter("density", 0.11)
-	fm.set_shader_parameter("albedo", Color(0.62, 0.58, 0.57))
-	fm.set_shader_parameter("emission", Color(0.012, 0.0015, 0.001))
+	fm.set_shader_parameter("albedo", Color(0.6, 0.6, 0.58))
+	fm.set_shader_parameter("emission", Color(0.003, 0.003, 0.003))
 	fm.set_shader_parameter("scale", 0.06)
 	fm.set_shader_parameter("floor_y", ORIGIN.y)
 	fm.set_shader_parameter("top", 3.5)
@@ -2095,10 +2070,11 @@ func _smoke_layer() -> void:
 		v.position = r.get_center()
 
 
-## Every light in the hall red (2026-12-11; see RED): lights and white-glowing tubes, bulbs and panels under the hall —
-## the zones and the bag store included — except the lift car and its landing (they must match the 4F's), the stairs'
-## doorway and what lights only lens views (Geo.VIS_LENS). Status lamps, screens and signs (coloured glows) are left.
-func _redden() -> void:
+## Every white light in the hall the dim factory's (see FACTORY): lights and white-glowing tubes, bulbs and panels under
+## the hall — the zones and the bag store included — except the lift car and its landing (they must match the 4F's), the
+## stairs' doorway and what lights only lens views (Geo.VIS_LENS). Coloured lights and glows (beacons, status lamps,
+## screens, signs) keep their colours. Every light keeps its energy as meta "base_energy" (BagStore's flicker).
+func _factory_light() -> void:
 	var skip: Array[Node] = []
 	for d: Dictionary in [lift_car, stair_door, vent]:
 		for k in ["root", "land"]:
@@ -2115,33 +2091,37 @@ func _redden() -> void:
 			var l := n as Light3D
 			if l.layers & Geo.VIS_LENS:
 				continue
-			l.light_color = RED
-			l.light_energy *= RED_GAIN
+			if l.light_color.s < 0.4:
+				l.light_color = FACTORY
+				l.light_energy *= FACTORY_GAIN
+			else:
+				l.light_energy *= COLOUR_GAIN
+				l.light_volumetric_fog_energy *= 0.3
 			l.set_meta("base_energy", l.light_energy)
 		elif n is GeometryInstance3D and not (n is Label3D or n is CPUParticles3D or n is GPUParticles3D):
 			var gi := n as GeometryInstance3D
 			if gi.material_override:
-				gi.material_override = _red_mat(gi.material_override, mats)
+				gi.material_override = _factory_mat(gi.material_override, mats)
 			elif n is MeshInstance3D and (n as MeshInstance3D).mesh:
 				var mi := n as MeshInstance3D
 				for s in mi.mesh.get_surface_count():
 					var m := mi.get_surface_override_material(s)
 					if m == null:
 						m = mi.mesh.surface_get_material(s)
-					var r := _red_mat(m, mats)
+					var r := _factory_mat(m, mats)
 					if r != m:
 						mi.set_surface_override_material(s, r)
 			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh and (n as MultiMeshInstance3D).multimesh.mesh:
 				var mesh := (n as MultiMeshInstance3D).multimesh.mesh
 				if mesh.get_surface_count() == 1:
 					var m := mesh.surface_get_material(0)
-					var r := _red_mat(m, mats)
+					var r := _factory_mat(m, mats)
 					if r != m:
 						gi.material_override = r
 
 
-## `m` turned red if it glows white (a light source), else `m`; one copy per material (`mats`).
-static func _red_mat(m: Material, mats: Dictionary) -> Material:
+## `m` in the factory's tube colour if it glows white (a light source), else `m`; one copy per material (`mats`).
+static func _factory_mat(m: Material, mats: Dictionary) -> Material:
 	if not (m is StandardMaterial3D):
 		return m
 	var sm := m as StandardMaterial3D
@@ -2150,8 +2130,8 @@ static func _red_mat(m: Material, mats: Dictionary) -> Material:
 	if mats.has(sm):
 		return mats[sm]
 	var r := sm.duplicate() as StandardMaterial3D
-	r.emission = RED
-	r.albedo_color = Color(0.35, 0.05, 0.04) if sm.albedo_color.v > 0.3 else sm.albedo_color
+	r.emission = FACTORY
+	r.emission_energy_multiplier = sm.emission_energy_multiplier * 0.8
 	mats[sm] = r
 	return r
 
@@ -2179,30 +2159,25 @@ func _foot_taken(x: float, z: float, y: float, id: int) -> bool:
 
 
 ## Is there anything above (x, z) from `y` up (another conveyor, a duct, a cable tray across) a hanger would go
-## through? (Under a catwalk a hanger only goes up to the catwalk.)
+## through?
 func _above_taken(x: float, z: float, y: float, id: int) -> bool:
 	var q := Vector2(x, z)
-	if not _under_catwalk(q):
-		if DUCT.grow(0.1).has_point(q) or CROSS_DUCT.grow(0.1).has_point(q):
+	if DUCT.grow(0.1).has_point(q) or CROSS_DUCT.grow(0.1).has_point(q):
+		return true
+	for r: Rect2 in CROSS_TRAYS:
+		if r.grow(0.08).has_point(q):
 			return true
-		for r: Rect2 in CROSS_TRAYS:
-			if r.grow(0.08).has_point(q):
-				return true
 	return _covered(q, id, y, INF)
 
 
-func _under_catwalk(q: Vector2) -> bool:
-	return LC.has_point(q) or RC.has_point(q) or BACK_WALK.has_point(q)
-
-
-## Where a hanger at (x, z) ends: in the joists of the catwalk over it, else at the slab.
-func _hang_top(x: float, z: float) -> float:
-	var q := Vector2(x, z)
-	if LC.has_point(q) or BACK_WALK.has_point(q):
-		return LC_Y - 0.3
-	if RC.has_point(q):
-		return RC_Y - 0.3
-	return HT - 0.4
+## Where a hanger at (x, z) going up from `y` ends: under a walk over it (BhsGantry.WALKS), else at the slab.
+func _hang_top(x: float, z: float, y := -INF) -> float:
+	var top := HT - 0.4
+	for w: Array in BhsGantry.WALKS:
+		var wy: float = float(w[1]) - 0.27
+		if wy > y and (w[0] as Rect2).grow(0.12).has_point(Vector2(x, z)):
+			top = minf(top, wy)
+	return top
 
 
 func _covered(q: Vector2, id: int, y0: float, y1: float) -> bool:
@@ -2313,82 +2288,7 @@ func _sticker(f: Dictionary, sgn: float, up: float, white: bool, bw: float) -> v
 
 
 # --------------------------------------------------------------------------------------------
-# the mezzanine: the near deck (right of the view), the far deck behind it, the catwalk across the back, the stair
-func _decks() -> void:
-	_deck(NEAR_DECK)
-	_deck(FAR_DECK)
-	_deck(BACK_WALK, BACK_Y)
-	var y := DECK_Y
-	# railings (with gaps where the stair arrives)
-	var nx := NEAR_DECK.position.x
-	var nz := NEAR_DECK.position.y
-	_railing(Vector3(nx, y, Z1 - 0.3), Vector3(nx, y, nz))
-	_railing(Vector3(nx, y, nz), Vector3(STAIR_X.x, y, nz))
-	_railing(Vector3(STAIR_X.y, y, nz), Vector3(FAR_DECK.position.x, y, nz))
-	var fx := FAR_DECK.position.x
-	_railing(Vector3(fx, y, nz), Vector3(fx, y, Z0 + 0.05))      # (the far deck runs to the far wall: no railing across its end)
-	# the back catwalk across the lines (the photo's, high up the far end): rusting rails, open where it meets the
-	# left catwalk
-	var bm: Material = _m.rust_rail
-	var bx0 := BACK_WALK.position.x
-	var bx1 := BACK_WALK.end.x
-	for bz: float in [BACK_WALK.position.y + 0.03, BACK_WALK.end.y - 0.03]:
-		_railing(Vector3(bx0, BACK_Y, bz), Vector3(LC.position.x, BACK_Y, bz), bm)
-		_railing(Vector3(LC.end.x, BACK_Y, bz), Vector3(bx1, BACK_Y, bz), bm)
-	for ex: float in [bx0 + 0.03, bx1 - 0.03]:
-		_railing(Vector3(ex, BACK_Y, BACK_WALK.position.y), Vector3(ex, BACK_Y, BACK_WALK.end.y), bm)
-	# steel columns under the decks (hazard tape round their feet), a tall one by the stair's top to the slab
-	var cols: Array[Vector2] = []
-	for x in [nx + 0.25, 14.5, 19.0, 23.5]:
-		for z in [-12.55, -8.3, -4.1]:
-			cols.append(Vector2(x, z))
-	for x in [13.25, 17.0, 20.0, 24.5]:
-		for z in [-17.3, -24.0, -30.5, -37.0, -43.5]:
-			cols.append(Vector2(x, z))
-	for c: Vector2 in cols:
-		var h := DECK_Y - 0.34
-		var w := 0.22
-		_solid(_m.steel, Vector3(c.x, h * 0.5, c.y), Vector3(w, h, w))
-		_box(_m.hazard, Vector3(c.x, 0.4, c.y), Vector3(w + 0.02, 0.8, w + 0.02))
-		_box(_m.steel_dark, Vector3(c.x, 0.008, c.y), Vector3(w + 0.16, 0.016, w + 0.16))
-	# the back catwalk stands on two posts in the west half and hangs from the slab over the lines and the aisle
-	for x in [-8.75, -4.5]:
-		for z in [BACK_WALK.position.y + 0.25, BACK_WALK.end.y - 0.25]:
-			var h := BACK_Y - 0.34
-			_solid(_m.rust_dark, Vector3(x, h * 0.5, z), Vector3(0.12, h, 0.12))
-			_box(_m.steel_dark, Vector3(x, 0.008, z), Vector3(0.28, 0.016, 0.28))
-	for x in [0.3, 5.3, 9.6]:
-		for z in [BACK_WALK.position.y + 0.04, BACK_WALK.end.y - 0.04]:
-			_rod(_m.steel, Vector3(x, BACK_Y - 0.2, z), Vector3(x, HT - 0.3, z), 0.014)
-		_bar(_m.rust_dark, Vector3(x, BACK_Y - 0.22, BACK_WALK.position.y - 0.04), Vector3(x, BACK_Y - 0.22, BACK_WALK.end.y + 0.04), 0.06, 0.05)
-	_solid(_m.steel, Vector3(11.6, HT * 0.5, -12.55), Vector3(0.36, HT, 0.36))
-	_box(_m.hazard, Vector3(11.6, 0.5, -12.55), Vector3(0.38, 1.0, 0.38))
-	_stair()
-
-
-func _deck(r: Rect2, y := DECK_Y) -> void:
-	var c := Vector3(r.get_center().x, y, r.get_center().y)
-	_real(_m.grating, c + Vector3(0, -0.02, 0), Vector3(r.size.x, 0.04, r.size.y))
-	if y == DECK_Y:
-		_box(_m.steel_dark, c + Vector3(0, -0.06, 0), Vector3(r.size.x - 0.02, 0.04, r.size.y - 0.02))
-	Geo.blocker(self, c + Vector3(0, -0.17, 0), Vector3(r.size.x, 0.34, r.size.y))
-	# edge beams round it and joists under it
-	for e in [[Vector3(r.position.x + 0.04, 0, c.z), Vector3(0.08, 0.3, r.size.y)], [Vector3(r.end.x - 0.04, 0, c.z), Vector3(0.08, 0.3, r.size.y)],
-			[Vector3(c.x, 0, r.position.y + 0.04), Vector3(r.size.x, 0.3, 0.08)], [Vector3(c.x, 0, r.end.y - 0.04), Vector3(r.size.x, 0.3, 0.08)]]:
-		var p: Vector3 = e[0]
-		_box(_m.steel, Vector3(p.x, y - 0.23, p.z), e[1])
-	if r.size.x > r.size.y:
-		var x := r.position.x + 1.2
-		while x < r.end.x - 0.5:
-			_box(_m.steel, Vector3(x, y - 0.17, c.z), Vector3(0.08, 0.18, r.size.y - 0.1))
-			x += 1.2
-	else:
-		var z := r.position.y + 1.2
-		while z < r.end.y - 0.5:
-			_box(_m.steel, Vector3(c.x, y - 0.17, z), Vector3(r.size.x - 0.1, 0.18, 0.08))
-			z += 1.2
-
-
+# the deck's railings
 ## A railing from `a` to `b` on a deck (rusting unless `mat`): posts every 1.5 m or less, top and middle rails, a
 ## kickplate.
 func _railing(a: Vector3, b: Vector3, mat: Material = null) -> void:
@@ -2406,49 +2306,7 @@ func _railing(a: Vector3, b: Vector3, mat: Material = null) -> void:
 	_bar(mat, a + Vector3(0, 1.1, 0), b + Vector3(0, 1.1, 0), 0.05, 0.05)
 	_bar(mat, a + Vector3(0, 0.55, 0), b + Vector3(0, 0.55, 0), 0.04, 0.04)
 	_bar(mat, a + Vector3(0, 0.075, 0), b + Vector3(0, 0.075, 0), 0.012, 0.15)
-	Geo.blocker(self, (a + b) * 0.5 + Vector3(0, 0.6, 0), Vector3(0.08, 1.2, ln), atan2(dir.x, dir.z))
-
-
-## The stair up to the near deck: steel stringers, grating treads, rusting handrails both sides, a ramp collider.
-func _stair() -> void:
-	var x0 := STAIR_X.x
-	var x1 := STAIR_X.y
-	var zf := STAIR_Z.x
-	var zt := STAIR_Z.y
-	var run := zt - zf
-	var n := 16
-	var rise := DECK_Y / n
-	var tread := run / n
-	for i in n:
-		var z := zf + (i + 0.5) * tread
-		_real(_m.grating, Vector3((x0 + x1) * 0.5, (i + 1) * rise - 0.02, z), Vector3(x1 - x0 - 0.04, 0.035, tread + 0.03))
-	for x in [x0, x1]:
-		_bar(_m.steel, Vector3(x, -0.05, zf - 0.05), Vector3(x, DECK_Y - 0.1, zt), 0.04, 0.26)
-		# handrail: posts and two rails parallel to the pitch line
-		var p0 := Vector3(x, 0.0, zf)
-		var p1 := Vector3(x, DECK_Y, zt)
-		for k in 4:
-			var f := (k + 0.5) / 4.0
-			var p := p0.lerp(p1, f)
-			_bar(_m.rust_rail, p, p + Vector3(0, 1.0, 0), 0.045, 0.045)
-		_bar(_m.rust_rail, p0 + Vector3(0, 1.0, -0.3), p1 + Vector3(0, 1.0, 0), 0.045, 0.045)
-		_bar(_m.rust_rail, p0 + Vector3(0, 0.5, -0.3), p1 + Vector3(0, 0.5, 0), 0.035, 0.035)
-		_bar(_m.rust_rail, p0 + Vector3(0, 0.0, -0.3), p0 + Vector3(0, 1.0, -0.3), 0.045, 0.045)
-		Geo.blocker(self, (p0 + p1) * 0.5 + Vector3(0, 0.6, 0), Vector3(0.08, 1.2 + DECK_Y * 0.8, run * 0.95))
-	var body := StaticBody3D.new()
-	body.collision_layer = Geo.LAYER_WORLD
-	body.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	var ln := sqrt(run * run + DECK_Y * DECK_Y)
-	sh.size = Vector3(x1 - x0, 0.1, ln)
-	cs.shape = sh
-	body.add_child(cs)
-	add_child(body)
-	var ang := atan2(DECK_Y, run)
-	body.rotation.x = -ang
-	var nrm := Vector3(0, cos(ang), -sin(ang))
-	body.position = Vector3((x0 + x1) * 0.5, DECK_Y * 0.5, (zf + zt) * 0.5) - nrm * 0.05
+	Geo.blocker(self, (a + b) * 0.5 + Vector3(0, 0.6, 0), Vector3(0.08, 1.2, ln), atan2(dir.x, dir.z)).set_meta("see_through", true)      # (Ntt.is_seen)
 
 
 # --------------------------------------------------------------------------------------------
@@ -2475,17 +2333,17 @@ func _ceiling() -> void:
 	_tray(Vector3(-0.5, 6.15, Z1 - 0.3), Vector3(-0.5, 6.15, Z0 + 0.3), 0.6)
 	_tray(Vector3(5.75, 6.45, Z1 - 0.3), Vector3(5.75, 6.45, Z0 + 0.3), 0.5)
 	_tray(Vector3(-8.5, 6.2, Z1 - 0.3), Vector3(-8.5, 6.2, Z0 + 0.3), 0.5)
-	_tray(Vector3(X0 + 0.3, 7.0, -20.5), Vector3(X1 - 0.3, 7.0, -20.5), 0.6)
-	_tray(Vector3(X0 + 0.3, 7.0, -40.0), Vector3(X1 - 0.3, 7.0, -40.0), 0.6)
-	# a big duct across the back
-	_box(_m.galv, Vector3(0, 6.7, -33.0), Vector3(X1 - X0 - 0.6, 0.6, 1.2))
+	for tr: Rect2 in CROSS_TRAYS:
+		_tray(Vector3(X0 + 0.3, 7.0, tr.get_center().y), Vector3(X1 - 0.3, 7.0, tr.get_center().y), 0.6)
+	# a big duct across the floor
+	_box(_m.galv, Vector3((X0 + X1) * 0.5, 6.7, CROSS_DUCT.get_center().y), Vector3(X1 - X0 - 0.6, 0.6, 1.2))
 	_box(_m.galv, Vector3(DUCT.get_center().x, 6.7, DUCT.get_center().y), Vector3(1.0, 0.6, DUCT.size.y - 0.1))
 	# the fittings
 	for i in FIT_X.size():
 		for j in FIT_Z.size():
 			_fitting(Vector3(FIT_X[i], FIT_Y, FIT_Z[j]), not DEAD.has(Vector2i(i, j)), SHADOWED.has(Vector2i(i, j)))
-	# the red beacon on the column by the back catwalk
-	var bc := Vector3(-2.25, 4.75, -27.3 + COL * 0.5)
+	# the red beacon on the column behind the west lines
+	var bc := Vector3(-2.25, 4.75, -24.5 + COL * 0.5)
 	_box(_m.steel_dark, bc + Vector3(0, 0, 0.05), Vector3(0.12, 0.04, 0.1))
 	var lamp := Geo.cyl(self, bc + Vector3(0, 0.08, 0.08), 0.05, 0.12, _m.red_lamp)
 	lamp.name = "Beacon"
@@ -2518,7 +2376,7 @@ func _tray(a: Vector3, b: Vector3, w: float) -> void:
 
 ## A twin-tube fitting on two rods (along the hall): a pale channel, two bare tubes (lit or grey), end caps; lit ones
 ## throw an area light down and a faint glow up onto the slab.
-func _fitting(at: Vector3, lit: bool, shadow: bool, top := HT) -> void:
+func _fitting(at: Vector3, lit: bool, shadow: bool, top := HT, energy := FIT_ENERGY, rng := FIT_RANGE) -> void:
 	var ln := 1.55
 	_box(_m.fit_body, at + Vector3(0, 0.05, 0), Vector3(0.24, 0.06, ln))
 	for s in [-1.0, 1.0]:
@@ -2528,8 +2386,10 @@ func _fitting(at: Vector3, lit: bool, shadow: bool, top := HT) -> void:
 		_rod(_m.tube if lit else _m.tube_dead, at + Vector3(s * 0.06, -0.012, -ln * 0.5 + 0.05), at + Vector3(s * 0.06, -0.012, ln * 0.5 - 0.05), 0.019)
 	if not lit:
 		return
-	var l := Geo.area_light(self, at + Vector3(0, -0.04, 0), Vector2(0.2, ln - 0.1), LIGHT, FIT_ENERGY, FIT_RANGE, shadow)
+	var l := Geo.area_light(self, at + Vector3(0, -0.04, 0), Vector2(0.2, ln - 0.1), LIGHT, energy, rng, shadow)
 	l.light_volumetric_fog_energy = 0.35
+	if top - at.y < 0.6:
+		return                  # (close under a low ceiling: no glow up)
 	var up := Geo.omni(self, at + Vector3(0, 0.35, 0), LIGHT, 2.6, 6.5)
 	up.light_specular = 0.0
 	up.light_volumetric_fog_energy = 0.0
@@ -2587,32 +2447,6 @@ func _wall_hole(at: Vector3, w: float, h: float, yaw: float) -> void:
 
 
 # --------------------------------------------------------------------------------------------
-# on the near deck: cabinets and the problem-bag desk (the screening machine stands on LINE 2, see _eds; the rest
-# of the decks is BhsZones')
-func _deck_gear() -> void:
-	var y := DECK_Y
-	for i in 4:
-		_cabinet(Vector3(15.0 + i * 1.0, y, -11.4), Vector3(0.9, 2.0, 0.55), ["b", "a", "c", "b"][i])
-	# the problem-bag desk: a steel table with bags that could not be read, a terminal on a stand, a tag printer
-	var dk := Vector3(13.6, y, -7.6)
-	_solid(_m.steel, dk + Vector3(0, 0.88, 0), Vector3(2.0, 0.05, 0.9))
-	for c in [Vector2(-0.95, -0.4), Vector2(0.95, -0.4), Vector2(-0.95, 0.4), Vector2(0.95, 0.4)]:
-		_bar(_m.steel, dk + Vector3(c.x, 0, c.y), dk + Vector3(c.x, 0.86, c.y), 0.05, 0.05)
-	_box(_m.steel, dk + Vector3(0, 0.18, 0), Vector3(1.9, 0.03, 0.8))
-	Geo.blocker(self, dk + Vector3(0, 0.45, 0), Vector3(2.0, 0.9, 0.9))
-	_case(Transform3D(Basis(Vector3.UP, 0.3), dk + Vector3(-0.45, 0.905, 0.0)), Vector3(0.46, 0.27, 0.7), _m.case_navy, true)
-	_case(Transform3D(Basis(Vector3.UP, -0.15), dk + Vector3(0.35, 0.905, 0.05)), Vector3(0.42, 0.25, 0.62), _m.case_orange, false)
-	_case(Transform3D(Basis(Vector3.UP, 0.1), dk + Vector3(0.0, 0.2, 0.0)), Vector3(0.5, 0.3, 0.74), _m.case_grey, false)
-	var tm := dk + Vector3(0.75, 0.905, -0.3)
-	_rod(_m.steel, tm, tm + Vector3(0, 0.3, 0), 0.02)
-	_box(_m.black, tm + Vector3(0, 0.48, 0), Vector3(0.42, 0.3, 0.06))
-	_box(_m.cyan, tm + Vector3(0, 0.48, 0.032), Vector3(0.37, 0.25, 0.004))
-	_box(_m.cabinet, dk + Vector3(-0.8, 0.98, -0.25), Vector3(0.22, 0.16, 0.26))
-	_boxy(_m.paper, dk + Vector3(-0.1, 0.91, 0.28), Vector3(0.21, 0.004, 0.297), 0.2)
-	_boxy(_m.white, dk + Vector3(-0.8, 1.07, -0.14), Vector3(0.06, 0.004, 0.12), 0.0)
-
-
-# --------------------------------------------------------------------------------------------
 # the long walls: electrical panels, conduit runs and bulkhead lamps (each a little light of its own)
 func _wall_dressing() -> void:
 	for wall in [-1.0, 1.0]:
@@ -2655,7 +2489,7 @@ func _wall_dressing() -> void:
 			var l := Geo.omni(self, lamp + Vector3(n * 0.35, 0, 0), Color(0.8, 0.95, 0.9), 1.6, 9.0)
 			l.light_volumetric_fog_energy = 0.4
 			l.light_specular = 0.3
-			if k % 2 == 0:
+			if k % 2 == 0 and z + 2.1 < SOUTH:
 				# a distribution board with its door, label and conduit up into the run
 				var bp := Vector3(x + n * 0.13, 1.5, z + 1.6)
 				_box(_m.cabinet, bp, Vector3(0.8, 1.1, 0.24), bs)
@@ -2664,11 +2498,38 @@ func _wall_dressing() -> void:
 				_box(_m.sticker, bp + Vector3(n * 0.124, 0.15, 0.22), Vector3(0.12, 0.12, 0.004), bs)
 				_rod(_m.galv, bp + Vector3(n * 0.02, 0.55, -0.2), Vector3(x + n * 0.08, runs[0], z + 1.4), 0.025)
 				_rod(_m.galv, bp + Vector3(n * 0.02, 0.55, 0.2), Vector3(x + n * 0.08, runs[0], z + 1.8), 0.025)
-			if k % 3 == 1:
+			if k % 3 == 1 and z - 0.9 < SOUTH:
 				# a fire alarm call point and a sign
 				_box(_m.btn_red, Vector3(x + n * 0.04, 1.45, z - 1.2), Vector3(0.12, 0.12, 0.06), bs)
 				_box(_m.sticker, Vector3(x + n * 0.012, 2.2, z - 1.2), Vector3(0.5, 0.3, 0.012), bs)
 			z -= 7.0
+
+
+## The four notices (DANGER): the decal flat on the wall, cut out along its black border.
+func _danger_notices() -> void:
+	var tex: Texture2D = load("res://assets/textures/level/poster_danger.png")
+	if tex == null:
+		return
+	var q := QuadMesh.new()
+	q.size = DANGER_SIZE
+	for d: Array in DANGER:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = tex
+		mat.albedo_color = d[3]
+		mat.roughness = 0.72
+		mat.metallic_specular = 0.3
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.5
+		mat.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var mi := MeshInstance3D.new()
+		mi.name = "DangerNotice"
+		mi.mesh = q
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi, true)
+		var b := Basis(Vector3.UP, d[1])
+		mi.transform = Transform3D(b * Basis(Vector3.BACK, d[2]), (d[0] as Vector3) + b.z * 0.004)
 
 
 # --------------------------------------------------------------------------------------------
@@ -2676,17 +2537,17 @@ func _wall_dressing() -> void:
 func _air() -> void:
 	# the air is the hall's own Environment (see _process): a thick cold haze, teal in the shadows
 	# a fill so nothing is pitch black between the fittings
-	for p in [Vector3(0, 4.5, -10.0), Vector3(0, 4.5, -32.0), Vector3(-8.0, 4.0, -24.0), Vector3(16.0, 2.0, -6.0),
-			Vector3(17.0, 5.5, -30.0)]:
+	for p in [Vector3(4.6, 4.5, -14.0), Vector3(4.6, 4.5, -28.0), Vector3(-8.0, 4.0, -23.0), Vector3(14.0, 5.5, -26.0),
+			Vector3(13.5, 2.0, -5.5), Vector3(0.0, 5.5, -5.0)]:
 		var f := Geo.omni(self, p, Color(0.5, 0.7, 0.7), 0.45, 16.0)
 		f.light_specular = 0.0
 		f.light_volumetric_fog_energy = 0.0
 	Lift._reverb(self, Vector3((X0 + X1) * 0.5, HT * 0.5, (Z0 + Z1) * 0.5), Vector3(X1 - X0, HT, Z1 - Z0), "RevHall", 0.85)
-	for p in [Vector3(-2.0, 1.5, -8.6), Vector3(6.45, 0.7, -32.0), Vector3(-11.0, 0.8, -14.0)]:
+	for p in [Vector3(-2.0, 1.5, -8.6), Vector3(5.0, 0.7, -30.5), Vector3(-11.0, 0.8, -14.0)]:
 		var h := Snd.make_loop("machine_hum_loop", self, -28.0, 3.0, 18.0)
 		h.position = p
 		_start(h)
-	for p in [Vector3(3.4, 3.9, -14.2), Vector3(-6.5, FIT_Y, -29.6)]:
+	for p in [Vector3(4.6, 5.5, -14.0), Vector3(-6.5, FIT_Y, -28.0)]:
 		var h := Snd.make_loop("hum_light_loop", self, -26.0, 3.0, 14.0)
 		h.position = p
 		_start(h)
@@ -2728,21 +2589,18 @@ func _hall_env() -> Environment:
 		return null
 	if _env == null:
 		_env = world.duplicate()
-		# red (2026-12-11, user: "더 어둡고 전체적으로 아주 붉은 불빛"; was the rusting plant's teal): the shadows sink
-		# into a deep red-black, the highs stay red, hard contrast, a thicker haze the red light hangs in
-		_env.adjustment_color_correction = Atmosphere.grade_lut(Vector3(0.03, -0.012, -0.01), Vector3(0.015, -0.03, -0.035))
-		_env.adjustment_saturation = 1.0
-		_env.adjustment_contrast = 1.12
+		# a dim factory (2026-12-14, user: "빨간 불빛이 아니라 그냥 좀 어두운 공장 분위기"; was red, before that teal):
+		# drained colour, the shadows a cold grey-black, the highs a faint dull warmth, hard contrast, a grey haze
+		_env.adjustment_color_correction = Atmosphere.grade_lut(Vector3(-0.004, 0.0, 0.006), Vector3(0.008, 0.004, -0.008))
+		_env.adjustment_saturation = 0.72
+		_env.adjustment_contrast = 1.14
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_env.ambient_light_color = AMBIENT
 		_env.ambient_light_energy = 1.0
 		_env.volumetric_fog_density = FOG
-		_env.volumetric_fog_albedo = Color(0.72, 0.6, 0.58)
+		_env.volumetric_fog_albedo = Color(0.62, 0.62, 0.6)
 		_env.volumetric_fog_anisotropy = 0.5
 		_env.tonemap_exposure = EXPOSURE
-		# per-channel (filmic), not AgX: AgX bleaches a bright pure red to cream, so a ceiling close over a lamp read white
-		_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		_env.tonemap_white = 6.0
 		_env.glow_intensity = maxf(world.glow_intensity, 0.8)
 	_env.adjustment_brightness = world.adjustment_brightness
 	_env.volumetric_fog_enabled = world.volumetric_fog_enabled

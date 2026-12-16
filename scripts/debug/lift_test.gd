@@ -1,18 +1,18 @@
 extends Node
 ## Debug: `godot --headless --path . res://scenes/game.tscn -- --skip-boot --lift-test` walks the 4th floor's way
 ## off through the player's own physics, no story: the lift (4F and B1: call it, step in, a floor with no landing
-## only lights, ride down to the baggage hall, up its stair onto the near deck and back, ride up, step out); the stairs (the 4F gate keeps you on the landing; unlocked, down both
+## only lights, ride down to the baggage hall, walk its rooms and every line's station, ride up, step out); the stairs (the 4F gate keeps you on the landing; unlocked, down both
 ## flights of every floor — the 3F door locked, out onto the arrivals floors by the 2F and 1F doors and back — to B1, through its door straight into the baggage hall, and back up); the power room (its door, the lift panel's handle gives the lift its
 ## power back); the records room.
 ## Every [E] is aimed at like a player would (the ray must reach it). Exit 0 when all of it works; otherwise it prints
 ## where it got stuck.
 
 const SPEED := 3.0
-const STAIR_FOOT := -17.0     # just off the baggage hall's stair foot (BaggageHall.STAIR_Z.x - 0.4)
-const WEST_CROSS := -18.5     # under the west lines where they run high (north of WEST_RISE), from the lift's aisle
-const EAST_CROSS := -26.0     # under the east lines where they run high (between EAST_RISE and EAST_FALL)
-const DECK_X := 14.2          # the way down the far deck to the line control desk: west of the near deck's cabinet row (x 14.55..18.45 at z -11.4), east of the desk
-const EAST_X := 9.85          # the way south along LINE 1's far side to the stair, clear of the column at x 10.7
+const STAIR_FOOT := -1.0      # just off the lobby's stair foot (BaggageHall.STAIR_Z.x + 0.6; it rises north)
+const MCC_DOOR := Vector3(9.0, 0.0, BaggageHall.MCC_DOOR_Z)   # the MCC room's door (in BaggageHall.MCC_ROOM's west wall)
+const NORTH_LANE := -30.4     # across the far end, under the four lines' high run (north of FALL_E / FALL_W)
+const EAST_X := 12.45         # south from there between the column at x 11.6 and the steam stub (BhsGantry.S3 is west of it)
+const WEST_X := -1.2          # south on the west side, between the column at x -2.25 and LINE 4 (BhsGantry.S1 is west of it)
 
 var world: Node3D
 var _bad := 0
@@ -65,34 +65,29 @@ func _ready() -> void:
 	var m0 := Time.get_ticks_msec()
 	await get_tree().create_timer(2.0 * SPEED).timeout
 	print("[lift] B1 frame rate %.0f fps" % ((Engine.get_process_frames() - f0) * 1000.0 / maxf(1.0, Time.get_ticks_msec() - m0)))
-	# across under the west lines where they run high, into the aisle, north and under the east lines where they run
-	# high, south along LINE 1's far side to the stair's foot and up it
+	# (2026-12-14, B1 re-laid round the control room) the lobby: up its stair onto the deck over it, the line control
+	# desk; down again, into the MCC room by its door; out through the lobby's opening onto the strip, up the aisle to
+	# the far end, under the east lines' high run to LINE 1's scan station, back and under the west lines' to LINE 4's,
+	# LINE 2's and LINE 3's on the strip, along it to the storage room's door, in by the control room's north door and
+	# out by its east door into the lobby again
 	var wx := (BaggageHall.WALK.x + BaggageHall.WALK.y) * 0.5
-	await _walk(p, [bh.to_global(Vector3(0, 0, WEST_CROSS)), bh.to_global(Vector3(wx, 0, WEST_CROSS))])
-	q = bh.to_local(p.global_position)
-	_check(q.x > BaggageHall.WALK.x and q.x < BaggageHall.WALK.y, "under the west lines into the aisle (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
 	var sx := (BaggageHall.STAIR_X.x + BaggageHall.STAIR_X.y) * 0.5
-	await _walk(p, [bh.to_global(Vector3(wx, 0, EAST_CROSS)), bh.to_global(Vector3(EAST_X, 0, EAST_CROSS)),
-		bh.to_global(Vector3(EAST_X, 0, STAIR_FOOT - 0.6)), bh.to_global(Vector3(sx, 0, STAIR_FOOT - 0.6)),
-		bh.to_global(Vector3(sx, 0, STAIR_FOOT + 0.1))])
 	var top := BaggageHall.STAIR_Z.y
-	await _walk(p, [bh.to_global(Vector3(sx, BaggageHall.DECK_Y, top + 0.6)), bh.to_global(Vector3(sx + 0.3, BaggageHall.DECK_Y, top + 1.2))])
+	var dy := BaggageHall.DECK_Y
+	await _walk(p, [bh.to_global(Vector3(5.6, 0, STAIR_FOOT)), bh.to_global(Vector3(sx, 0, STAIR_FOOT)),
+		bh.to_global(Vector3(sx, dy, top - 0.5)), bh.to_global(Vector3(sx - 0.4, dy, top - 1.2))])
 	q = bh.to_local(p.global_position)
-	_check(absf(q.y - BaggageHall.DECK_Y) < 0.25, "up the stair onto the near deck (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
-	# ---- the four lines (BhsLine): each one's panel on the line control desk up on the far deck starts it (warning,
-	# then the belt and its bags move) and stops it again. Each line runs from inside the south wall, high over the
-	# middle, down into the scan zone and round into the west or east wall (nothing goes round in a loop); a scan
-	# station on each scan run.
+	_check(absf(q.y - dy) < 0.25 and q.z < top, "up the lobby's stair onto the deck (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# ---- the four lines (BhsLine): each one's panel on the line control desk starts it (warning, then the belt and
+	# its bags move) and stops it again. Each comes in high through the far wall, comes down, turns and runs into the
+	# west or east wall past its scan station (nothing goes round in a loop).
 	_check(bh.lines.size() == 4, "four conveyor lines (%d)" % bh.lines.size())
 	for ln: BhsLine in bh.lines:
 		var ps: PackedVector3Array = ln.main.p
 		var e := ps[ps.size() - 1]
-		_check(_in_wall(ps[0]) and (e.x <= BaggageHall.X0 or e.x >= BaggageHall.X1) and float(ln.main.len) > 45.0,
-			"LINE %d runs %.0f m from the south wall round into a side wall" % [ln.number, float(ln.main.len)])
-	_check(bh.scan_points.size() == 4, "a scan station on every scan run (%d)" % bh.scan_points.size())
-	await _walk(p, [bh.to_global(Vector3(13.0, BaggageHall.DECK_Y, top + 1.2)), bh.to_global(Vector3(DECK_X, BaggageHall.DECK_Y, top + 0.4)), bh.to_global(Vector3(DECK_X, BaggageHall.DECK_Y, BaggageHall.DESK_Z.x + 0.6)), bh.to_global(Vector3(DECK_X + 0.5, BaggageHall.DECK_Y, BaggageHall.DESK_Z.x))])
-	q = bh.to_local(p.global_position)
-	_check(absf(q.y - BaggageHall.DECK_Y) < 0.25 and q.z < BaggageHall.DESK_Z.x + 0.5, "onto the far deck by the line control desk (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+		_check(ps[0].z <= BaggageHall.Z0 and (e.x <= BaggageHall.X0 or e.x >= BaggageHall.X1) and float(ln.main.len) > 20.0,
+			"LINE %d runs %.0f m from the far wall round into a side wall" % [ln.number, float(ln.main.len)])
+	_check(bh.scan_points.size() == 4, "a scan station on every side run (%d)" % bh.scan_points.size())
 	for n in [2, 0, 3, 1]:
 		await _walk(p, [bh.to_global(_front(n))])
 		await _run_line(p, bh.lines[n], "LINE %d" % (n + 1))
@@ -104,19 +99,85 @@ func _ready() -> void:
 	_check(es.enabled, "LINE 2's scan station's emergency stop is live while it runs")
 	es.interact()
 	await _until(func(): return not bh.lines[1].running and not bh.lines[1].starting, 6.0, "the emergency stop stops LINE 2")
-	await _walk(p, [bh.to_global(Vector3(DECK_X + 0.5, BaggageHall.DECK_Y, BaggageHall.DESK_Z.x)), bh.to_global(Vector3(DECK_X, BaggageHall.DECK_Y, BaggageHall.DESK_Z.x + 0.6)), bh.to_global(Vector3(DECK_X, BaggageHall.DECK_Y, top + 0.4)), bh.to_global(Vector3(13.0, BaggageHall.DECK_Y, top + 1.2)), bh.to_global(Vector3(sx + 0.3, BaggageHall.DECK_Y, top + 1.2)),
-		bh.to_global(Vector3(sx, BaggageHall.DECK_Y, top + 0.6)), bh.to_global(Vector3(sx, 0, STAIR_FOOT)),
-		bh.to_global(Vector3(sx, 0, STAIR_FOOT - 0.6)), bh.to_global(Vector3(EAST_X, 0, STAIR_FOOT - 0.6)),
-		bh.to_global(Vector3(EAST_X, 0, EAST_CROSS)), bh.to_global(Vector3(wx, 0, EAST_CROSS)), bh.to_global(Vector3(wx, 0, -15.0))])
+	# (2026-12-14) the walks in the air (BhsGantry): from the deck north along W1, east on the bridge N1, up SU onto the
+	# upper walk U1, along U2 by the far wall and down S3 to the floor; back up, over to N1's west end and down S1 to
+	# the problem bags; back up, east along N1 and south along E1 onto the deck again
+	# (2026-12-15) the two high transfer conveyors never stop: their belts and bags have been moving all along, and go on
+	await _transfers(bh)
+	await _gantry(p, bh)
+	# down the stair; the MCC room by its door off the lobby
+	await _walk(p, [bh.to_global(Vector3(sx - 0.4, dy, top - 1.2)), bh.to_global(Vector3(sx, dy, top - 0.5)),
+		bh.to_global(Vector3(sx, 0, STAIR_FOOT)), bh.to_global(Vector3(5.6, 0, STAIR_FOOT)), bh.to_global(Vector3(6.0, 0, MCC_DOOR.z)),
+		bh.to_global(MCC_DOOR + Vector3(-0.9, 0, 0))])
 	q = bh.to_local(p.global_position)
-	_check(q.z < -14.0 and q.x > BaggageHall.WALK.x and q.x < BaggageHall.WALK.y, "back down, under the east lines and into the aisle (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
-	# up the aisle to the far end between the lines and back
-	await _walk(p, [bh.to_global(Vector3(wx, 0, -23.0)), bh.to_global(Vector3(wx, 0, BaggageHall.Z0 + 3.0))])
+	_check(absf(q.y) < 0.2 and BaggageHall.LOBBY.has_point(Vector2(q.x, q.z)), "back down the stair in the lobby (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	var md: Dictionary = bh.zones.mcc_door
+	await _use(p, md.use, "the MCC room's door")
+	await _wait(1.0)
+	await _walk(p, [bh.to_global(MCC_DOOR + Vector3(1.0, 0, 0)), bh.to_global(Vector3(16.3, 0, -5.7))])
 	q = bh.to_local(p.global_position)
-	_check(q.z < BaggageHall.Z0 + 4.0, "up the aisle to the far end, between the lines (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
-	await _walk(p, [bh.to_global(Vector3(wx, 0, WEST_CROSS)), bh.to_global(Vector3(0, 0, WEST_CROSS)), bh.to_global(Vector3(0, 0, -3.0))])
+	_check(BaggageHall.MCC_ROOM.has_point(Vector2(q.x, q.z)) and q.x > 15.5, "into the MCC room up to its lineup (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# out through the lobby's opening onto the strip, up the aisle to the far end
+	await _walk(p, [bh.to_global(MCC_DOOR + Vector3(1.0, 0, 0)), bh.to_global(MCC_DOOR + Vector3(-0.9, 0, 0)),
+		bh.to_global(Vector3(wx, 0, -8.0)), bh.to_global(Vector3(wx, 0, -12.0))])
 	q = bh.to_local(p.global_position)
-	_check(absf(q.y) < 0.2 and q.z > -4.0, "down again and back to the lift (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	_check(q.z < BaggageHall.SOUTH - 1.0, "out of the lobby through its opening onto the strip (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	await _walk(p, [bh.to_global(Vector3(wx, 0, -23.0)), bh.to_global(Vector3(wx, 0, NORTH_LANE))])
+	q = bh.to_local(p.global_position)
+	_check(q.z < BaggageHall.Z0 + 2.0 and q.x > BaggageHall.WALK.x and q.x < BaggageHall.WALK.y, "up the aisle to the far end, between the lines (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# under the east lines' high run, down beside the screening machine to LINE 1's scan station
+	var sp0: Vector3 = bh.scan_points[0].pos
+	await _walk(p, [bh.to_global(Vector3(EAST_X, 0, NORTH_LANE)), bh.to_global(Vector3(EAST_X, 0, sp0.z - 0.8)),
+		bh.to_global(Vector3(sp0.x, 0, sp0.z - 0.4))])
+	q = bh.to_local(p.global_position)
+	_check(Vector2(q.x - sp0.x, q.z - sp0.z).length() < 0.8, "under the east lines to LINE 1's scan station (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# back, and under the west lines' high run to LINE 4's
+	var sp3: Vector3 = bh.scan_points[3].pos
+	await _walk(p, [bh.to_global(Vector3(EAST_X, 0, sp0.z - 0.8)), bh.to_global(Vector3(EAST_X, 0, NORTH_LANE)),
+		bh.to_global(Vector3(WEST_X, 0, NORTH_LANE)), bh.to_global(Vector3(WEST_X, 0, sp3.z - 0.8)),
+		bh.to_global(Vector3(sp3.x, 0, sp3.z - 0.4))])
+	q = bh.to_local(p.global_position)
+	_check(Vector2(q.x - sp3.x, q.z - sp3.z).length() < 0.8, "under the west lines to LINE 4's scan station (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# back to the aisle; down it to the strip, LINE 2's and LINE 3's stations on it
+	await _walk(p, [bh.to_global(Vector3(WEST_X, 0, sp3.z - 0.8)), bh.to_global(Vector3(WEST_X, 0, NORTH_LANE)),
+		bh.to_global(Vector3(wx, 0, NORTH_LANE)), bh.to_global(Vector3(wx, 0, -14.5))])
+	for n in [1, 2]:
+		var sp: Vector3 = bh.scan_points[n].pos
+		await _walk(p, [bh.to_global(Vector3(sp.x, 0, -14.5)), bh.to_global(Vector3(sp.x, 0, sp.z + 0.2))])
+		q = bh.to_local(p.global_position)
+		_check(Vector2(q.x - sp.x, q.z - sp.z).length() < 0.8, "along the strip to LINE %d's scan station (at %s)" % [n + 1, str(q.snapped(Vector3.ONE * 0.1))])
+		# over the side run by the crossover beside it, and back
+		var xs: Vector2 = BhsGantry.X2 if n == 1 else BhsGantry.X1
+		var xc := (xs.x + xs.y) * 0.5
+		var xf := BhsGantry.XO_FOOT
+		var xz := BhsGantry.XO_Z
+		await _walk(p, [bh.to_global(Vector3(sp.x, 0, -13.0)), bh.to_global(Vector3(xc, 0, -13.0)), bh.to_global(Vector3(xc, BhsGantry.XO, xz.y - 0.4)),
+			bh.to_global(Vector3(xc, BhsGantry.XO, xz.x + 0.4)), bh.to_global(Vector3(xc, 0, xf.x - 0.7))])
+		q = bh.to_local(p.global_position)
+		_check(q.z < xf.x - 0.3 and absf(q.y) < 0.2, "over the crossover at x %.1f to the north side (at %s)" % [xc, str(q.snapped(Vector3.ONE * 0.1))])
+		await _walk(p, [bh.to_global(Vector3(xc, BhsGantry.XO, xz.x + 0.4)), bh.to_global(Vector3(xc, BhsGantry.XO, xz.y - 0.4)),
+			bh.to_global(Vector3(xc, 0, -13.0)), bh.to_global(Vector3(sp.x, 0, -13.0)), bh.to_global(Vector3(sp.x, 0, -14.5))])
+		q = bh.to_local(p.global_position)
+		_check(q.z > xz.y and absf(q.y) < 0.2, "back over it onto the strip (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# along the strip to the storage room's door; in by the control room's north door, out by its east door
+	await _walk(p, [bh.to_global(Vector3(BaggageHall.X0 + 1.4, 0, BagStore.DOOR_Z))])
+	q = bh.to_local(p.global_position)
+	_check(q.x < BaggageHall.X0 + 2.0, "along the strip to the storage room's door (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	var nd: Dictionary = bh.zones.control_door_n
+	var cn := BhsZones.NORTH_DOOR_X
+	await _walk(p, [bh.to_global(Vector3(cn, 0, BaggageHall.SOUTH - 1.0))])
+	await _use(p, nd.use, "the control room's north door")
+	await _wait(1.0)
+	await _walk(p, [bh.to_global(Vector3(cn, 0, BaggageHall.SOUTH + 1.0)), bh.to_global(Vector3(-7.0, 0, -8.6))])
+	q = bh.to_local(p.global_position)
+	_check(BhsZones.CONTROL.has_point(Vector2(q.x, q.z)), "into the control room by its north door (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	var ed: Dictionary = bh.zones.control_door
+	await _walk(p, [bh.to_global(Vector3(-7.0, 0, -2.6)), bh.to_global(Vector3(-5.4, 0, -1.55))])
+	await _use(p, ed.use, "the control room's east door")
+	await _wait(1.0)
+	await _walk(p, [bh.to_global(Vector3(-3.0, 0, -1.55)), bh.to_global(Vector3(0, 0, -3.0))])
+	q = bh.to_local(p.global_position)
+	_check(absf(q.y) < 0.2 and q.z > -4.0 and q.x > -1.0, "out by its east door, back in the lobby by the lift (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
 	await _walk(p, [bh.to_global(Vector3(-0.5, 0, -1.3))])
 	await _use(p, lift.cars[1].call, "lift call (B1)")
 	await _until(func(): return lift.doors_open and not lift.busy, 8.0, "lift doors open at B1")
@@ -394,7 +455,24 @@ func _arrivals_escalators(p: Player, ah: ArrivalHall) -> void:
 	await _walk(p, [g.call(foot, 0, zs), g.call(top, ArrivalHall.F2, zs)])
 	aq = ah.to_local(p.global_position)
 	_check(absf(aq.y - ArrivalHall.F2) < 0.2 and aq.x > ArrivalHall.ESC_TOP_X, "back up the south escalator to the gate lounge (at %s)" % str(aq.snapped(Vector3.ONE * 0.1)))
-	await _walk(p, [g.call(top, ArrivalHall.F2, -9.0), g.call(20.0, ArrivalHall.F2, -9.0), g.call(22.0, ArrivalHall.F2, -10.3)])
+	# the 2F right round the well (west gallery, south, east), then down one of the lobby's escalators and up the other
+	var f2: float = ArrivalHall.F2
+	await _walk(p, [g.call(top, f2, -9.0), g.call(-5.6, f2, -8.6), g.call(-5.2, f2, 5.5), g.call(-5.2, f2, 9.6), g.call(10.0, f2, 9.5)])
+	aq = ah.to_local(p.global_position)
+	_check(absf(aq.y - f2) < 0.2 and aq.z > ArrivalHall.WELL_S and aq.x > 9.0, "round by the west gallery onto the south one (at %s)" % str(aq.snapped(Vector3.ONE * 0.1)))
+	await _walk(p, [g.call(17.6, f2, 9.5), g.call(22.4, f2, 9.5), g.call(22.4, f2, -9.0), g.call(18.0, f2, -9.0)])
+	aq = ah.to_local(p.global_position)
+	_check(absf(aq.y - f2) < 0.2 and aq.z < ArrivalHall.WALK_Z, "on by the east gallery back to the north walkway (at %s)" % str(aq.snapped(Vector3.ONE * 0.1)))
+	var xl: float = ArrivalHall.LOBBY_ESC_X[0]
+	var xr: float = ArrivalHall.LOBBY_ESC_X[1]
+	var zf: float = ArrivalHall.LOBBY_ESC_FOOT_Z + 3.2
+	await _walk(p, [g.call(xr, f2, -8.8), g.call(xr, 0, zf)])
+	aq = ah.to_local(p.global_position)
+	_check(absf(aq.y) < 0.2 and aq.z > ArrivalHall.LOBBY_ESC_FOOT_Z, "down the lobby's right escalator to the 1F (at %s)" % str(aq.snapped(Vector3.ONE * 0.1)))
+	await _walk(p, [g.call(xl, 0, zf), g.call(xl, f2, -8.8)])
+	aq = ah.to_local(p.global_position)
+	_check(absf(aq.y - f2) < 0.2 and aq.z < ArrivalHall.WALK_Z, "back up the left one to the 2F (at %s)" % str(aq.snapped(Vector3.ONE * 0.1)))
+	await _walk(p, [g.call(20.0, ArrivalHall.F2, -9.0), g.call(22.0, ArrivalHall.F2, -10.3)])
 
 ## Through the stair hall's 2F or 1F door onto the arrivals floor (ArrivalHall), out a few steps, the door shutting
 ## behind, and back through it onto the landing.
@@ -433,3 +511,55 @@ func _door_near(hall: ServiceHall, at: Vector3) -> Interactable:
 			bd = dd
 			best = it
 	return best
+
+
+## B1's two high transfer conveyors (BhsGantry.transfers): running from the start, their bags riding along.
+func _transfers(bh: BaggageHall) -> void:
+	_check(bh.gantry.transfers.size() == 2, "two transfer conveyors (%d)" % bh.gantry.transfers.size())
+	for ln: BhsLine in bh.gantry.transfers:
+		var nm := str(ln.name)
+		_check(ln.running and ln.travel > 5.0, "%s has been running since the start (%.0f m)" % [nm, ln.travel])
+		_check(ln.bags.size() >= 6, "%s carries bags (%d)" % [nm, ln.bags.size()])
+		var bag: Dictionary = ln.bags[ln.bags.size() / 2]
+		var n: Node3D = bag.n
+		var was := n.global_position
+		var t0 := ln.travel
+		await _until(func(): return ln.travel - t0 > 1.0, 4.0, "%s runs on" % nm)
+		_check(is_instance_valid(n) and was.distance_to(n.global_position) > 0.9, "%s: its bags ride along (%.2f m)" % [nm, was.distance_to(n.global_position)])
+
+
+## B1's walks in the air (BhsGantry), walked like a player from the line control desk on the deck and back to it.
+func _gantry(p: Player, bh: BaggageHall) -> void:
+	var g := func(x: float, y: float, z: float) -> Vector3: return bh.to_global(Vector3(x, y, z))
+	var l1 := BhsGantry.L1
+	var l2 := BhsGantry.L2
+	var w1x := BhsGantry.W1.get_center().x
+	var n1z := BhsGantry.N1.get_center().y
+	var e1x := BhsGantry.E1.get_center().x
+	var sux := (float(BhsGantry.SU[0]) + float(BhsGantry.SU[1])) * 0.5
+	var u2z := BhsGantry.U2.get_center().y
+	var s3x := (float(BhsGantry.S3[0]) + float(BhsGantry.S3[1])) * 0.5
+	var s1x := (float(BhsGantry.S1[0]) + float(BhsGantry.S1[1])) * 0.5
+	var q: Vector3
+	# W1 north, N1 east, up SU, U1 north, U2 east, down S3
+	await _walk(p, [g.call(5.0, l1, -8.2), g.call(w1x, l1, -8.2), g.call(w1x, l1, n1z), g.call(sux, l1, n1z)])
+	q = bh.to_local(p.global_position)
+	_check(absf(q.y - l1) < 0.25 and absf(q.z - n1z) < 0.7, "along W1 onto the bridge N1 (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	await _walk(p, [g.call(sux, l2, float(BhsGantry.SU[4]) - 0.6), g.call(sux, l2, u2z), g.call(s3x, l2, u2z)])
+	q = bh.to_local(p.global_position)
+	_check(absf(q.y - l2) < 0.25 and q.x > BhsGantry.U2.end.x - 1.5, "up SU, along U1 and U2 by the far wall (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	var s3foot: float = BhsGantry.S3[2]
+	await _walk(p, [g.call(s3x, 0.0, s3foot + 0.6)])
+	q = bh.to_local(p.global_position)
+	_check(absf(q.y) < 0.2 and q.z > s3foot, "down S3 into the north-east corner (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# back up S3, U2, U1, down SU, west on N1, down S1
+	await _walk(p, [g.call(s3x, l2, u2z), g.call(sux, l2, u2z), g.call(sux, l2, float(BhsGantry.SU[4]) - 0.6),
+		g.call(sux, l1, n1z), g.call(s1x, l1, n1z)])
+	var s1foot: float = BhsGantry.S1[2]
+	await _walk(p, [g.call(s1x, 0.0, s1foot - 0.6)])
+	q = bh.to_local(p.global_position)
+	_check(absf(q.y) < 0.2 and q.z < s1foot, "down S1 into the problem bags (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))
+	# back up S1, east along N1, south along E1 onto the deck by the desk
+	await _walk(p, [g.call(s1x, l1, n1z), g.call(e1x, l1, n1z), g.call(e1x, l1, -8.6), g.call(7.9, l1, -8.4)])
+	q = bh.to_local(p.global_position)
+	_check(absf(q.y - l1) < 0.25 and BaggageHall.DECK.has_point(Vector2(q.x, q.z)), "back over N1 and E1 onto the deck (at %s)" % str(q.snapped(Vector3.ONE * 0.1)))

@@ -15,6 +15,7 @@ const EYE_HEIGHT := 1.62
 const INTERACT_RANGE := 2.6
 const STAMINA_MAX := 12.0          # seconds of sprinting
 const STAMINA_REGEN := 1.2         # per second while not sprinting (empty to full in 10 s)
+const STAMINA_WINDED := 3.0        # run right out and you walk until this much is back (2.5 s; the HUD's bar is red)
 
 var controls_enabled := true
 var look_enabled := true
@@ -35,6 +36,7 @@ var eyes := 0.0                 # 0 open .. 1 closed
 var eyes_script := -1.0         # >= 0: a scripted moment holds the eyelids there (coming round, a blink)
 var eyes_closed_time := 0.0     # continuous seconds with eyes fully closed
 var stamina := STAMINA_MAX
+var winded := false                # ran right out: no running until STAMINA_WINDED is back
 var current_interactable: Interactable
 var current_prompt := ""
 var move_vel := Vector3.ZERO
@@ -314,7 +316,11 @@ func _physics_process(delta: float) -> void:
 		_set_crouch(false)
 	_crouch_prev = crouch_t
 	crouch_t = move_toward(crouch_t, 1.0 if crouching else 0.0, delta * (5.0 if crouching else 4.0))
-	var sprinting := Input.is_action_pressed("sprint") and input.y < -0.1 and stamina > 0.2 and controls_enabled and not camera_mode \
+	if stamina <= 0.01:
+		winded = true
+	elif stamina >= STAMINA_WINDED:
+		winded = false
+	var sprinting := Input.is_action_pressed("sprint") and input.y < -0.1 and not winded and controls_enabled and not camera_mode \
 			and not no_sprint and not crouching
 	var speed := SPRINT_SPEED if sprinting else (CROUCH_SPEED if crouching else WALK_SPEED)
 	if camera_mode:

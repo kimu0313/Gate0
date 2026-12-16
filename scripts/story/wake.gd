@@ -23,6 +23,14 @@ extends StoryScript
 ## all the way down to B1, where their door (StairCore) carries you into the baggage sorting hall and BaggageStory
 ## takes over (switch_to). The wheels stay as you leave them. The car's escape box is as you left it
 ## (Lift.escape_as_left: the glass on the floor, the lever down, the clip empty); the hammer stays with you.
+##
+## You are not alone on the floor (user, 2026-12-15: "그 괴물 지하 1층말고 엘베 고장난 후 복도에 넣어줘", then: "그냥 좌물쇠 풀면
+## 뒤에서 플레이어 걷는 속도로 걸어오는건 어때, 소리도 한번만 질렀으면 좋겠어" — it broke out of the cleaning closet before):
+## as the padlock comes off, the dead man (Zombie) stands at the far end of the corridor behind you, in the office's red
+## light; he roars once and walks after you as fast as you walk, while the gate creaks open — down the stairs, or
+## wherever else you go on 4F, into the office too. He is gone once you are through B1's door. Caught: black, and you
+## are back before the open gate with him at the corridor's end again (checkpoint "hunted"). Where exactly he stands,
+## the beat before he roars and what being caught costs are my choices, not the user's.
 
 const OFFICE_RED := Color(1.0, 0.13, 0.08)   # every light in the office
 ## The battens still lit after the breakdown, by their FITTINGS index (user, 2026-12-02, a photo of a dark corridor with
@@ -57,7 +65,7 @@ const CALL_AFTER := 2.2               # seconds on your feet before the radio go
 const CALL_LINES := [
 	"……여보세요? 들리세요?",
 	"지금 어디 계세요? 저 4층인데… 그쪽이 안 보이네요."]
-const REPLIES := [                    # what you can say back (Hud.choice_show; the number keys)
+const REPLIES := [                    # what you can say back (Hud.choice_show: ↑ ↓ and [E])
 	"엘리베이터가 고장 났었습니다.",
 	"복도에 불이 안 들어옵니다."]
 const AFTER_REPLY := [                # his first words to each
@@ -68,7 +76,17 @@ const CALL_END := [
 	"계단으로 내려가세요. 지하 1층부터 둘러보시고요."]
 const TASK_DOWN := "[b]계단[/b]으로 지하 1층 내려가기"      # (recorded only, not on screen: StoryDirector.task)
 
+# what comes after you as the padlock opens
+const COMES_AT := Vector3(-23.65 - ServiceHall.HG, 0, -24.3)   # W's far end, some 16 m behind you at the gate, red-lit
+const ON_STAIRS := 0.6              # of his pace on the stairs: he cuts in close round the well where you go wide, and
+                                    # the stiff leg costs him there, so walking down keeps him about as far behind
+const ROARS_AFTER := 1.3                # s from the padlock coming off (the chain has dropped, the gate starts to creak)
+const FIRST_SIGHT := "……사람이 아니다."
+
 var hall: ServiceHall
+var zombie: Zombie
+var hunted := false                 # he is after you
+var _sighted := false
 var awake := false                  # up on your feet, the controls yours
 var doors_open := false
 var office_door: OfficeDoor         # the office's west door (it opens as before)
@@ -118,6 +136,7 @@ func setup() -> void:
 	office_door.crossed.connect(func(to: int):
 		if to == 1:
 			in_office = true)
+	_build_zombie()
 	# the gate on the stairs (a combination padlock), the way into B1
 	var gate: Dictionary = hall.stair_gates[0]
 	(gate.use as Interactable).callback = _try_gate
@@ -139,6 +158,9 @@ func setup() -> void:
 		fm.albedo = Color(0.62, 0.6, 0.6)
 		fm.edge_fade = 0.15
 		fog.material = fm
+	if Game.checkpoint == "hunted":
+		_setup_hunted()
+		return
 	# you, lying on the car's floor facing the doors, eyes shut
 	var root: Node3D = c0.root
 	p.teleport(Transform3D(root.global_basis * Basis(Vector3.UP, PI), root.global_transform * Vector3(0.3, 0.05, -1.3)))
@@ -163,6 +185,9 @@ const BGM_FADE := 4.0
 func run() -> void:
 	var p := d.player
 	Snd.set_ambience("amb_night_loop", -26.0, 4.0)
+	if Game.checkpoint == "hunted":
+		await _run_hunted()
+		return
 	await d.wait(3.0)                                   # (straight on from passing out: a while in the dark first)
 	d.ui.fade_to(0.0, 2.4)
 	# the eyes flutter open; the head lifts off the floor a little
@@ -239,6 +264,7 @@ func _lock_closed(opened: bool, setting: String) -> void:
 	if opened:
 		gate_open = true
 		StairCore.unlock_gate(gate)
+		_come()
 	elif lock_tries > 0:
 		Events.subtitle.emit("self", WRONG_THOUGHT, 2.6)
 
@@ -248,6 +274,7 @@ func _carried(to: int) -> void:
 	if to != 1 or down:
 		return
 	down = true
+	_drop_zombie()                                      # (it does not come through with you)
 	d.task_done(TASK_DOWN)
 	Snd.set_music("", 3.0)                              # (B1 has its own sound: the music stays on this floor)
 	d.switch_to("baggage")
@@ -257,6 +284,150 @@ func _carried(to: int) -> void:
 func _process(_delta: float) -> void:
 	if _gap_line:
 		_gap_line.visible = not office_door.is_open
+	if not down and zombie.active and not _sighted and _sees_it():
+		_sighted = true
+		Events.subtitle.emit("self", FIRST_SIGHT, 2.8)
+
+
+# --------------------------------------------------------------------------------------------
+# what comes after you as the padlock opens
+
+## The zombie, not here yet, and its ways about: the corridors with their rooms, the lift and the stairs past the open
+## gate (place 0), the office with the night-duty room (place 1), the office's west door between them.
+func _build_zombie() -> void:
+	var t := d.terminal
+	var entry := ServiceHall.ENTRY
+	var off := [office_door.hall_frame().origin - entry, office_door.office_frame().origin - entry]
+	var knock := func() -> void:
+		t.rattle(hall.entry)
+		t.rattle(t.sec_entry)
+	var west := func(dr: Dictionary) -> Dictionary:
+		return {"root": dr.root, "is_open": func() -> bool: return office_door.is_open, "knock": knock,
+			"open_it": func() -> void: office_door.set_open(true)}
+	var rooms := []
+	for dr: Dictionary in hall.doors_by.values():
+		if dr.has("open"):                             # (the records room, the power room, the cleaning closet: the rest are locked)
+			rooms.append(dr)
+	var dorm := {"root": t.sec_dorm.root, "leaf": t.sec_dorm.leaf, "is_open": func() -> bool: return bool(t.sec_dorm.open),
+		"open_it": func() -> void: t.open_dorm(true)}
+	var night: Node3D = t.find_child("NightDutyRoom", true, false)
+	zombie = Zombie.create(hall)
+	zombie.spaces = [
+		{"nav": _corridor_nav(), "offset": off[0], "way": off[0] + entry + Vector3(0.45, 0, 0), "doors": rooms + [west.call(hall.entry)],
+			"across": func(p: Vector3) -> bool: return (p - off[0]).x > entry.x + 0.12 and absf((p - off[0]).z - entry.z) < 0.9 and (p - off[0]).x < entry.x + 1.6},
+		{"nav": HallNav.new([t.sec_root, night], AABB(Vector3(-31.0, -0.4, -32.5), Vector3(19.0, 3.4, 28.0)), [t.sec_entry, t.sec_dorm],
+				[AABB(Vector3(entry.x - 2.3, -0.1, entry.z - 1.3), Vector3(2.5, 0.1, 2.6))]),
+			"offset": off[1], "way": off[1] + entry + Vector3(-0.45, 0, 0), "doors": [dorm, west.call(t.sec_entry)],
+			"across": func(p: Vector3) -> bool: return (p - off[1]).x < entry.x - 0.12 and absf((p - off[1]).z - entry.z) < 0.9}]
+	zombie.you_in = func() -> int: return 1 if d.player.global_position.y > ServiceHall.ORIGIN.y * 0.5 else 0
+	zombie.light_mask = func(p: Vector3) -> int:
+		return PlayerBody.mask_at(t, p) if zombie.space == 0 or PlayerBody.mask_at(t, p) != 1 else Terminal.VIS_OFFICE
+	zombie.pace_at = func(p: Vector3) -> float:
+		return ON_STAIRS if StairCore.local_of(hall.to_local(p)).z < StairCore.GATE_Z and StairCore.contains_hall(hall.to_local(p)) else 1.0
+	zombie.player = d.player
+	zombie.place(hall.to_global(COMES_AT), 0.0)
+	zombie.vanish()
+	zombie.caught.connect(_caught)
+	# the office's door does not shut on it
+	office_door.kept = func() -> bool:
+		var q := zombie.global_position - (off[zombie.space] as Vector3) - entry
+		return zombie.visible and absf(q.x) < 0.75 and absf(q.z) < 0.8 and absf(q.y) < 1.5
+
+
+## It goes with this part of the story.
+func _drop_zombie() -> void:
+	office_door.kept = Callable()
+	zombie.vanish()
+	zombie.queue_free()
+
+
+## (He only comes as the gate opens: it counts as open, its leaf against its stop.)
+func _corridor_nav() -> HallNav:
+	var gate: Dictionary = hall.stair_gates[0]
+	var doors := [hall.entry, d.terminal.lift.cars[0], gate]       # (the lift stands open)
+	for dr: Dictionary in hall.doors_by.values():
+		if dr.has("open"):
+			doors.append(dr)
+	var to_hall := hall.global_transform.affine_inverse() * (gate.frame as Node3D).global_transform
+	var still: Array[AABB] = []
+	for b: AABB in StairCore.open_gate_boxes(gate):
+		still.append(to_hall * b)
+	var low := -StairCore.FLOORS * StairCore.FLOOR_H - 0.4
+	return HallNav.new([hall], AABB(Vector3(-41.5, low, -36.0), Vector3(41.0, 3.0 - low, 35.0)), doors, still)
+
+
+## The padlock has just come off (you face the gate): he stands at the corridor's far end behind you; a beat later he
+## roars, once, and comes.
+func _come() -> void:
+	hunted = true
+	zombie.place(hall.to_global(COMES_AT), 0.0)
+	zombie.appear()
+	Game.set_checkpoint("hunted")
+	await d.wait(ROARS_AFTER)
+	if not down:
+		zombie.wake()
+
+
+func _sees_it() -> bool:
+	var cam := d.player.camera
+	var p := zombie.you_see_at() + Vector3(0, 1.4, 0)
+	if cam == null or Game.paused_by_ui or zombie.space != int(zombie.you_in.call()) or cam.is_position_behind(p) or zombie.distance() > 16.0:
+		return false
+	if not cam.get_viewport().get_visible_rect().has_point(cam.unproject_position(p)):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, p, Geo.LAYER_WORLD)
+	q.exclude = [d.player.get_rid(), zombie.body.get_rid()]
+	return hall.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Taken up again after he caught you (or from the save): on your feet before the open gate, he at the corridor's end
+## behind you.
+func _setup_hunted() -> void:
+	var p := d.player
+	var lift := d.terminal.lift
+	lift.open_now(0)
+	lift.busy = true
+	gate_open = true
+	StairCore.unlock_gate(hall.stair_gates[0], true)
+	zombie.place(hall.to_global(COMES_AT), 0.0)
+	zombie.appear()
+	replied = int(Game.flags.get("wake_reply", 0))
+	awake = true
+	doors_open = true
+	call_over = true
+	hunted = true
+	_sighted = true
+	p.teleport(Transform3D(Basis(Vector3.UP, PI), retry_at()))
+	p.no_sprint = false
+	d.ui.cut_to(1.0)
+	d.task(TASK_DOWN)
+
+
+## Where you start again: before the gate, where you stood at its padlock (global).
+func retry_at() -> Vector3:
+	var gate: Vector2 = hall.stair_gates[0].gate
+	return hall.to_global(StairCore.hall_of(Vector3((gate.x + gate.y) * 0.5, 0.05, StairCore.GATE_Z + 0.9)))
+
+
+func _run_hunted() -> void:
+	Snd.set_music(BGM, BGM_DB, 1.5)
+	d.ui.fade_to(0.0, 1.2)
+	await d.wait(1.0)
+	zombie.wake()
+
+
+func _caught() -> void:
+	if d.dead:
+		return
+	d.dead = true
+	d.player.controls_enabled = false
+	d.ui.close_all()
+	d.ui.cut_to(1.0)
+	d.ui.hud.visible = false
+	Snd.play("sub_boom", -2.0, 0.8)                     # (no second roar: he has had his one — user)
+	Snd.play("bone_crack_2", -6.0, 0.7)
+	await get_tree().create_timer(2.4).timeout
+	Game.restart_checkpoint()
 
 
 func _open_doors() -> void:

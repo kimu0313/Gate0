@@ -30,7 +30,8 @@ func _ready() -> void:
 	ui.bind(player, director)
 	for tool in [["--level-shots", "level_shots"], ["--level-plan", "level_plan"],
 			["--office", "lounge_walk"], ["--maze", "lounge_walk"], ["--b1", "lounge_walk"], ["--arrivals", "lounge_walk"],
-			["--office-plan", "office_plan"], ["--b1-plan", "b1_plan"], ["--guide-shots", "guide_shots"], ["--bake-level", "level_bake"]]:
+			["--office-plan", "office_plan"], ["--b1-plan", "b1_plan"], ["--guide-shots", "guide_shots"], ["--bake-level", "level_bake"],
+			["--walk-shots", "walk_shots"]]:
 		if OS.get_cmdline_user_args().has(tool[0]):
 			_debug_tool(tool[1], true)
 			return
@@ -55,7 +56,7 @@ func _debug_tool(file: String, lift_fade: bool) -> void:
 
 
 func _begin() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	Game.grab_mouse()
 	Snd.set_music("", 1.0)
 	Snd.set_scatter(false)
 	await get_tree().process_frame

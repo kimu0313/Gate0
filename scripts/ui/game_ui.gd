@@ -146,6 +146,44 @@ func _process(_delta: float) -> void:
 # =========================================================================================
 # input
 # =========================================================================================
+## A radio reply on offer (Hud.choice_show): up / down or the wheel moves the triangle, [E] or a click answers with the
+## reply it stands at, the number keys pick one at once. Taken before the player sees the key, so [E] does not also open
+## what you are looking at, and the arrow keys (bound to walking as well) do not walk you.
+func _input(event: InputEvent) -> void:
+	if player == null or story == null or story.dead or get_tree().paused or modal != "" or not hud.choice_open():
+		return
+	if not event.is_pressed() or event.is_echo():
+		return
+	var dir := 0
+	var pick := -1
+	var key := event as InputEventKey
+	var mb := event as InputEventMouseButton
+	if key:
+		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+		if code == KEY_UP or code == KEY_DOWN:
+			dir = -1 if code == KEY_UP else 1
+			Input.action_release("move_forward" if code == KEY_UP else "move_back")
+		elif code >= KEY_1 and code <= KEY_9:
+			pick = code - KEY_1
+		elif code >= KEY_KP_1 and code <= KEY_KP_9:
+			pick = code - KEY_KP_1
+		elif key.is_action_pressed("interact") or code == KEY_ENTER or code == KEY_KP_ENTER:
+			if not hud.choice_ready():
+				return
+			pick = hud.choice_selected()
+	elif mb:
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			dir = -1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not player.camera_mode and hud.choice_ready():      # (camera up: a shot)
+			pick = hud.choice_selected()
+	if dir != 0:
+		get_viewport().set_input_as_handled()
+		hud.choice_move(dir)
+	elif pick >= 0 and pick < hud.choice_options().size():
+		get_viewport().set_input_as_handled()
+		hud.choice_pick(pick)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if player == null or story == null or story.dead:
 		return
@@ -210,18 +248,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if modal != "":
 		return
-	# a radio reply on offer (Hud.choice_show): the number keys answer
-	if hud.choice_open() and event is InputEventKey and event.pressed and not event.echo:
-		var k := (event as InputEventKey).keycode
-		var n := -1
-		if k >= KEY_1 and k <= KEY_9:
-			n = k - KEY_1
-		elif k >= KEY_KP_1 and k <= KEY_KP_9:
-			n = k - KEY_KP_1
-		if n >= 0 and n < hud.choice_options().size():
-			get_viewport().set_input_as_handled()
-			hud.choice_pick(n)
-			return
 	if event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		_pause()
@@ -268,7 +294,7 @@ func close_modal() -> void:
 	if story and not story.dead:
 		player.controls_enabled = true
 		player.look_enabled = true
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		Game.grab_mouse()
 	if was == "tablet":
 		tablet_closed.emit()
 
@@ -773,7 +799,7 @@ func _resume() -> void:
 	_pause_backdrop.visible = false
 	_settings.visible = false
 	if modal == "":
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		Game.grab_mouse()
 	if player:
 		player.camera.fov = Game.settings.fov
 

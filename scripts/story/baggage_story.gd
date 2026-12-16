@@ -6,30 +6,34 @@ extends StoryScript
 ## left through a vent). The details below are mine, not the user's — the scan readouts, the line starting by itself and
 ## jamming, what is caught in it, the breaker cabinet and its code, the stains, the report and the vent's way out.
 ##
-## You come down the stairs from 4F (Wake: the hammer through the gate) and through the stairwell's B1 door straight onto
+## You come down the stairs from 4F (Wake: the padlocked gate) and through the stairwell's B1 door straight onto
 ## the hall's floor; the door shuts behind you and will not open again. The manager comes on the radio: he is down on B1
 ## too and sees nobody (you are in the accident's year: see RADIO_ARRIVE) — he gives no orders.
 ##
 ## 1 — the control room (its door opens): the supervisor's terminal has tonight's work order (ORDER_BODY): scan LINE 2's
 ## bags, repair LINE 2, clean the storage room, then report here. The barcode scanner lies on the same desk.
-## 2 — LINE 2: power it on the control room's LINE POWER panel (its panel on the 2F line control desk is dead till then), start it there; the bags stop at LINE 2's scan station in the scan zone. The order's
-## bags come out of the screening machine one at a time and stop just past it (quiet holds): [E] scans each (SCANS — a
+## 2 — LINE 2: power it on the control room's LINE POWER panel (its panel on the line control desk, on the deck over the
+## lobby, is dead till then), start it there. The order's bags come out of the screening machine one at a time and stop at
+## LINE 2's scan station on the strip (quiet holds): [E] scans each (SCANS — a
 ## ticket dated 1987, the same bag twice, a bag that weighs as much as a man). The sixth is the leather bag nobody checked
 ## in: the line jams, the machine alarms (UNKNOWN), the scanner cannot read it — its paper tag reads flight SH 000 to GATE 0,
 ## 0SH 000217 (you keep it). Stop the line: something moves inside it, and once you look away it is gone. The terminal looks
 ## the number up and the printer prints the one record it finds — flight SH 000 left GATE 0 on 3 November 1987 with its
 ## crew and 41 passengers and vanished after its last contact at 02:17 (the clue to every code here); while it prints the
 ## video wall's camera on the storage room's door shows someone standing there who is not there.
-## 3 — LINE 2 starts by itself, grinds and trips (FAULT). At the screening machine's north mouth something is caught: you
+## 3 — LINE 2 starts by itself, grinds and trips (FAULT). At the screening machine's exit mouth something is caught: you
 ## pull, the lights go, the belt runs, something pulls back — and you are left holding a wired bundle of 41 SH 000 tags.
-## The breaker: LINE 2's cabinet on the MCC lineup (the east wall, under the far deck) has a keypad and a note ("그날,
+## The breaker: LINE 2's cabinet on the MCC lineup (the MCC room off the lobby) has a keypad and a note ("그날,
 ## 마지막 교신 시각") — 0217 opens it; raise the breaker, restart at the desk. The storage room's door, locked till now, creaks
 ## open by itself.
-## 4 — the mop by the control room's door; four dark stains on the storage room's floor, deeper in each time. When the last
-## (by the previous worker's desk) is gone, the heap of bags along the south wall gets up: the thing (Ntt) — still while
-## seen, on its way while not; out of the room it stops, and the door slams on it and locks.
-## 5 — the terminal takes the report and sends you on: "관제실 환기구 → 상층". The vent's grille falls off by itself; crawl
-## the duct (crouched) to the shaft and its ladder going up. That is where it stops for now (ask the user what is above).
+## 4 — the mop by the control room's north door; four dark stains on the storage room's floor, deeper in each time. Once
+## you are in there with the mop the heap of bags along the south wall gets up behind your back: the thing (Ntt) — still
+## while seen, on its way while not — and from then on it goes anywhere on B1 (user, 2026-12-15: "걔는 거기서만 있게하지말고
+## 플레이어가 안에 들어왔으면 그 지하1층 전체 다 돌아다닐 수 있게"; the door used to slam on it). While stains are left it only
+## follows and stands STALK off (mine: you have to look at the floor); the last one gone, it comes for you.
+## 5 — the terminal takes the report and sends you on: "관제실 환기구 → 상층", the thing after you all the way (a shut door
+## holds it a moment). The vent's grille falls off by itself; crawl the duct (crouched; it does not fit) to the shaft and
+## its ladder going up. That is where it stops for now (ask the user what is above).
 ##
 ## The old storage-room beats stay as things to find: the terminal (the cleaning that never got finished), the previous
 ## worker's log (it tells you how the thing behaves) and his camera (its photos of it coming nearer).
@@ -44,9 +48,10 @@ const CCTV_EYE := Vector3(-7.4, 4.3, -13.9)        # the camera on the storage r
 const CCTV_LOOK := Vector3(-13.7, 1.15, -12.0)
 const CCTV_FIGURE := Vector3(-13.1, 0, -12.15)     # where the one only the camera sees stands (before the door)
 const WALL_CELL := Vector3(2.25, 1.41, 0.011)      # the video wall cell showing it (BhsZones.video_wall's frame)
-const SCANNER_AT := Vector3(-6.05, BhsZones.SUPER_PC.y, -9.88)   # on the supervisor's desk, right of the keyboard
-const MOP_AT := Vector3(-3.75, 0, -3.4)            # the mop bucket outside the control room, against its east glass
-const MCC_Z := -31.7                               # LINE 2's section of the MCC lineup (BhsZones._under_far_deck, i = 5)
+const SCANNER_AT := Vector3(-5.6, BhsZones.SUPER_PC.y, -9.9)   # on the supervisor's desk, right of the printer's tray
+const SHEET_OUT := 0.13                   # how far from the printer's middle the printed sheet has come when it stops
+const MOP_AT := Vector3(-5.0, 0, -11.15)           # the mop bucket outside the control room, against its north glass by its north door
+const MCC_Z := -5.7                                # LINE 2's section of the MCC lineup (BhsZones._mcc_room, i = 5)
 const MCC_FACE := BaggageHall.X1 - 0.05 - 0.6 - 0.002   # its front face (x; it faces -X)
 const STAINS := [Vector3(-15.7, 0, -12.7), Vector3(-20.6, 0, -13.1), Vector3(-21.2, 0, -9.2), Vector3(-24.0, 0, -3.7)]
 
@@ -77,7 +82,7 @@ const TASK_REPORT := "[b]관제실[/b] 단말기로 작업 완료 보고하기"
 const TASK_VENT := "[b]환기구[/b]로 빠져나가기"
 
 const ORDER_TITLE := "B1 수하물 처리장 · 야간 작업 지시"
-const ORDER_BODY := "11월 03일 (화) 야간      담당 : 신규\n\n1. 바코드 스캔 — 2번 라인\n   관제실 전원반에서 라인 전원을 넣고\n   2층 데크의 라인 운영 데스크에서 가동.\n   스캔 구역(북쪽 끝)의 2번 라인 스캔대에서\n   멈추는 수하물의 태그를 하나씩 스캔.\n   스캐너 : 관제실 감독 책상.\n   등록되지 않은 태그는 이 단말기에서 조회.\n\n2. 컨베이어 수리 — 2번 라인\n   걸린 것을 빼내고, 동력반(동쪽 벽, 분류 데크 아래)의\n   2번 라인 차단기를 올린 뒤 재가동.\n   ※ 동력반 점검 코드는 이 단말기에 기록하지 않음.\n\n3. 작업구역 청소 — 수하물 보관실\n   바닥 오염 제거. 청소 도구 : 관제실 문 앞.\n\n세 가지를 마치면 이 단말기로 완료 보고."
+const ORDER_BODY := "11월 03일 (화) 야간      담당 : 신규\n\n1. 바코드 스캔 — 2번 라인\n   관제실 전원반에서 라인 전원을 넣고\n   입구 로비 위 2층 데크의 라인 운영 데스크에서 가동.\n   분류장 2번 라인 스캔대에서\n   멈추는 수하물의 태그를 하나씩 스캔.\n   스캐너 : 관제실 감독 책상.\n   등록되지 않은 태그는 이 단말기에서 조회.\n\n2. 컨베이어 수리 — 2번 라인\n   걸린 것을 빼내고, 동력반실(입구 로비 옆)의\n   2번 라인 차단기를 올린 뒤 재가동.\n   ※ 동력반 점검 코드는 이 단말기에 기록하지 않음.\n\n3. 작업구역 청소 — 수하물 보관실\n   바닥 오염 제거. 청소 도구 : 관제실 문 앞.\n\n세 가지를 마치면 이 단말기로 완료 보고."
 ## The order's bags, one at a time out of the screening machine: [what the scanner reads, a thought after it, its look].
 const SCANS := [
 	["0SH 104431 · SH 217 → 제주 · 처리 완료", "", 0],
@@ -96,7 +101,7 @@ const NOTE_BODY := "2번 라인 차단기함\n점검 코드 —\n그날, 마지�
 const STORE_TITLE := "보관실 관리 단말기 · 보관 기록"
 const STORE_BODY := "보관함 48칸   사용 31 · 빈칸 17\n\n> 조회 : 0SH 000217\n등록된 보관 기록이 없습니다 · NO RECORD\n\n> 청소 기록\n11/01   바닥 오염 제거 — 미완료\n11/02   바닥 오염 제거 — 미완료\n11/03   바닥 오염 제거 —"
 const LOG_TITLE := "근무 일지 — 수하물 보관실 (야간)"
-const LOG_BODY := "11/01\n2번 라인에 또 미등록 짐. 태그 번호를 조회하면 그 실종 기록만 나온다.\n그날 밤 사라진 비행기. 그 비행기의 짐이다.\n\n11/02\n보관실 바닥에 검은 얼룩. 닦아도 다음 날이면 또 번져 있다.\n짐 더미 쪽에서 무언가 끌리는 소리.\n\n11/03\n짐 더미가 자리를 옮긴다. 보고 있으면 움직이지 않는다.\n사진을 찍어 뒀다. 찍을 때마다 가까워진다.\n\n11/03 (늦게)\n마지막 얼룩을 닦으면 그게 일어난다.\n눈을 떼지 마라. 등을 보이지 마라.\n문 밖까지는 따라 나오지 않는다."
+const LOG_BODY := "11/01\n2번 라인에 또 미등록 짐. 태그 번호를 조회하면 그 실종 기록만 나온다.\n그날 밤 사라진 비행기. 그 비행기의 짐이다.\n\n11/02\n보관실 바닥에 검은 얼룩. 닦아도 다음 날이면 또 번져 있다.\n짐 더미 쪽에서 무언가 끌리는 소리.\n\n11/03\n짐 더미가 자리를 옮긴다. 보고 있으면 움직이지 않는다.\n사진을 찍어 뒀다. 찍을 때마다 가까워진다.\n\n11/03 (늦게)\n누가 들어오면 그게 일어난다.\n마지막 얼룩을 닦으면 이쪽으로 온다.\n눈을 떼지 마라. 등을 보이지 마라.\n문을 닫아도 따라 나온다."
 const REPORT_TITLE := "작업 완료 보고"
 const REPORT_BODY := "> B1 수하물 처리장 · 11월 03일 야간\n  1. 바코드 스캔 ........ 완료\n  2. 컨베이어 수리 ...... 완료\n  3. 작업구역 청소 ...... 완료\n\n접수되었습니다.\n\n다음 작업 구역으로 이동하십시오.\n경로 : 관제실 환기구 → 상층"
 
@@ -105,13 +110,16 @@ var store: BagStore
 var line: BhsLine
 var lift: Lift
 var ntt: Ntt
+var nav: HallNav                             # where it can walk: all of B1
+var _after_you := false                      # the stains are done: it comes for you (it only stalks before that)
+var _out_thought := false
 var lens: Ntt                                # the copy only cameras see (CCTV, the old photos)
 var odd_bag: Node3D
 var odd_use: Interactable
 var odd_tag_mesh: Node3D
-var s_hold := 0.0                            # where the order's bags stop (1 m past the screening machine's north mouth)
+var s_hold := 0.0                            # where the order's bags stop (at LINE 2's scan station)
 var s_inside := 0.0                          # inside the screening machine (where they come from, unseen)
-var s_mouth := 0.0                           # its north mouth
+var s_mouth := 0.0                           # its exit (south) mouth
 var eds_label: Label3D
 var pc_use: Interactable
 var sheet: Node3D
@@ -125,7 +133,7 @@ var jam_use: Interactable
 var mcc: Dictionary = {}                     # LINE 2's breaker cabinet: hinge, keypad, note, lever, lever_use, lamp
 var mop: Node3D
 var mop_use: Interactable
-var stains: Array = []                       # {root, mats, use}
+var stains: Array = []                       # {root, mat, use}
 var cctv_vp: SubViewport
 var cctv_cam: Camera3D
 var cctv_screen: MeshInstance3D
@@ -192,9 +200,19 @@ func setup() -> void:
 	_build_mop()
 	_build_stains()
 	# the thing, and its copy only cameras see
+	var z: BhsZones = hall.zones
+	var doors := [z.control_door, z.control_door_n, z.mcc_door, store.hall_door]
+	var still: Array[AABB] = []
+	for at: Transform3D in store.moving_spots:               # (the locker that moves stands in either of its places)
+		still.append(at * AABB(Vector3(-0.23, 0, -0.25), Vector3(0.46, 1.9, 0.5)))
+	nav = HallNav.new([hall], AABB(Vector3(BagStore.RX0 - 0.5, -0.6, BaggageHall.Z0 - 0.2),
+			Vector3(BaggageHall.X1 - BagStore.RX0 + 1.0, 8.5, BaggageHall.Z1 - BaggageHall.Z0 + 0.3)), doors, still)
 	ntt = Ntt.create(store, store)
 	Geo.seal(ntt)
 	ntt.player = p
+	ntt.nav = nav
+	ntt.doors = doors
+	ntt.blocked_by = _in_the_vent
 	ntt.place(store.HEAP_AT + Vector3(0.2, 0, 0.15), PI * 0.8)
 	ntt.pose("heap")
 	ntt.caught.connect(_caught)
@@ -253,17 +271,22 @@ func _restore(live: bool) -> void:
 			_face(hall.to_global(BhsZones.SUPER_PC + Vector3(0, 0.2, 0)))
 		"clean":
 			ArchiveRoom.set_open(store.hall_door, true)
-			p.teleport(Transform3D(Basis(Vector3.UP, PI / 2), hall.to_global(Vector3(-3.0, 0.05, -2.2))))
+			p.teleport(Transform3D(Basis(Vector3.UP, PI / 2), hall.to_global(Vector3(-6.0, 0.05, -12.0))))
 		"ntt":
 			ArchiveRoom.set_open(store.hall_door, true)
 			ntt.place(store.HEAP_AT + Vector3(0, 0, -1.0), 0.0)
 			ntt.pose("stand")
 			ntt.armed = true
+			_after_you = true
 			var at := store.DESK_AT + Vector3(0.3, 0.05, -1.25)
 			p.teleport(Transform3D(Basis(), hall.to_global(at)))
 			_face(hall.to_global(store.HEAP_AT + Vector3(0, 1.2, -1.0)))
 		"vent":
-			_shut_on_it(false)
+			ArchiveRoom.set_open(store.hall_door, true)
+			ntt.place(Vector3(BaggageHall.X0 + 1.6, 0, BagStore.DOOR_Z), PI / 2)      # (out on the strip, by the storage room)
+			ntt.pose("reach")
+			ntt.active = true
+			_after_you = true
 			hall.open_vent(false)
 			p.teleport(Transform3D(Basis(), hall.to_global(Vector3(BaggageHall.VENT_X, 0.05, -2.2))))
 			_face(hall.to_global(Vector3(BaggageHall.VENT_X, 0.5, 0.0)))
@@ -277,6 +300,11 @@ func _face(world_point: Vector3) -> void:
 	var p := d.player
 	var dir := world_point - p.camera.global_position
 	p.set_look(atan2(-dir.x, -dir.z), atan2(dir.y, Vector2(dir.x, dir.z).length()))
+
+
+func _exit_tree() -> void:
+	if nav:
+		nav.free_map()
 
 
 # --------------------------------------------------------------------------------------------
@@ -426,12 +454,12 @@ func _line_toggled(on: bool) -> void:
 		d.task_done(TASK_START)
 
 
-## Where the order's bags come from (inside the tag reader before the turn into the scan zone, unseen), the
-## screening machine's north mouth (the jam) and where they stop (at LINE 2's scan station, 2026-12-12).
+## Where the order's bags come from (inside the screening machine, unseen), its exit mouth (the south one, 2026-12-14: the
+## lines run south; the jam) and where they stop (at LINE 2's scan station, 2026-12-12).
 func _find_points() -> void:
 	var pts: PackedVector3Array = line.main.p
-	s_inside = _s_near(Vector3(BaggageHall.LINE_X[LINE_I], 0, BaggageHall.atr_z(0)), pts)
-	s_mouth = _s_near(BaggageHall.EDS_AT + Vector3(0, 0, -BaggageHall.EDS_LEN * 0.5), pts)
+	s_inside = _s_near(Vector3(BaggageHall.LINE_X[LINE_I], BaggageHall.SCAN_Y, BaggageHall.EDS_AT.z), pts)
+	s_mouth = _s_near(BaggageHall.EDS_AT + Vector3(0, BaggageHall.SCAN_Y, BaggageHall.EDS_LEN * 0.5), pts)
 	s_hold = BaggageHall.scan_s(LINE_I)
 
 
@@ -676,7 +704,7 @@ func _build_eds_screen() -> void:
 
 
 # --------------------------------------------------------------------------------------------
-## The control room: the supervisor's terminal (the order, the tag lookup, the report) and the printer by the south wall.
+## The control room: the supervisor's terminal (the order, the tag lookup, the report) and the printer beside it.
 func _build_pc() -> void:
 	var at := BhsZones.SUPER_PC + Vector3(0.0, 0.3, 0.05)
 	pc_use = Interactable.create(hall, at, Vector3(0.5, 0.5, 0.5), "작업 지시 확인", _read_order)
@@ -684,7 +712,8 @@ func _build_pc() -> void:
 	pc_use.enabled = false
 	sheet = Node3D.new()
 	hall.add_child(sheet)
-	sheet.position = BhsZones.PRINTER + Vector3(0, 0.16, -0.2)
+	sheet.rotation.y = PI                             # (it comes out toward the sitter, +Z)
+	sheet.position = BhsZones.PRINTER + Vector3(0, BhsZones.PRINTER_SLOT.x, SHEET_OUT)
 	Geo.box(sheet, Vector3(0, 0, -0.1), Vector3(0.21, 0.003, 0.3), Mats.std(Color(0.93, 0.92, 0.88), 0.8), false)
 	for k in 8:
 		Geo.box(sheet, Vector3(-0.02 + (k % 2) * 0.01, 0.002, -0.2 + k * 0.025), Vector3(0.15, 0.001, 0.005), Mats.std(Color(0.15, 0.15, 0.17), 0.7), false)
@@ -747,9 +776,9 @@ func _query() -> void:
 	var p := hall.to_global(BhsZones.PRINTER)
 	Snd.play_at("printer_dot", p, -4.0, 1.0, 4.0)
 	sheet.visible = true
-	sheet.position = BhsZones.PRINTER + Vector3(0, 0.16, 0.05)
+	sheet.position = BhsZones.PRINTER + Vector3(0, BhsZones.PRINTER_SLOT.x, BhsZones.PRINTER_SLOT.y - 0.26)
 	var tw := sheet.create_tween()
-	tw.tween_property(sheet, "position:z", BhsZones.PRINTER.z - 0.18, 3.3)
+	tw.tween_property(sheet, "position:z", BhsZones.PRINTER.z + SHEET_OUT, 3.3)
 	await tw.finished
 	sheet_use.enabled = true
 
@@ -843,6 +872,7 @@ func _process(dt: float) -> void:
 					_saw_nobody = true
 					_think("……아무도 없다.", 2.6, true)
 	_storage_tick(dt)
+	_out_tick()
 
 
 # --------------------------------------------------------------------------------------------
@@ -869,7 +899,7 @@ func _trip() -> void:
 	_think("……2번 라인이 저절로 움직였다.", 3.2, true)
 
 
-## What is caught in the screening machine's north mouth: a wad of old paper tags wired together, straps hanging from it,
+## What is caught in the screening machine's exit mouth: a wad of old paper tags wired together, straps hanging from it,
 ## half under the rubber curtain.
 func _build_jam() -> void:
 	jam = Node3D.new()
@@ -1127,7 +1157,7 @@ func _build_mop() -> void:
 	# the folded A-frame sign (no words: a yellow board with a figure slipping)
 	var sign := Node3D.new()
 	hall.add_child(sign)
-	sign.position = MOP_AT + Vector3(0.05, 0, -0.75)
+	sign.position = MOP_AT + Vector3(0.8, 0, 0.0)
 	sign.rotation.y = -0.4
 	for sz: float in [-1.0, 1.0]:
 		var b := Geo.box(sign, Vector3(0, 0.32, sz * 0.09), Vector3(0.3, 0.62, 0.012), yellow, false)
@@ -1144,7 +1174,8 @@ func _take_mop() -> void:
 
 
 ## The dark stains on the storage room's floor (STAINS: in from the door, deeper each time, the last by the desk): wet,
-## black-red, a few drips; sealed like the room.
+## dark red with a dried rim, a smear and drips (floor_stain.gdshader; plain black-red was lost on the dark floor paint of
+## 2026-12-15); sealed like the room.
 func _build_stains() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 217
@@ -1153,34 +1184,22 @@ func _build_stains() -> void:
 		root.name = "Stain%d" % i
 		store.add_child(root)
 		root.position = STAINS[i] + Vector3(0, 0.003 + i * 0.0004, 0)
-		var mats: Array[StandardMaterial3D] = []
-		for k in 5:
-			var m := StandardMaterial3D.new()
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color = Color(0.05, 0.018, 0.014, 0.9)
-			m.roughness = 0.2
-			mats.append(m)
-			var disc := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			var r := rng.randf_range(0.18, 0.42) if k < 3 else rng.randf_range(0.05, 0.1)
-			cm.top_radius = r
-			cm.bottom_radius = r
-			cm.height = 0.002
-			cm.radial_segments = 20
-			cm.rings = 1
-			disc.mesh = cm
-			disc.material_override = m
-			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(disc)
-			var off := Vector2(rng.randf_range(-0.3, 0.3), rng.randf_range(-0.3, 0.3)) if k < 3 else Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7))
-			disc.position = Vector3(off.x, k * 0.0002, off.y)
-			disc.scale = Vector3(rng.randf_range(0.8, 1.6), 1.0, rng.randf_range(0.7, 1.3))
-			disc.rotation.y = rng.randf_range(0, PI)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/floor_stain.gdshader")
+		m.set_shader_parameter("seed", 3.0 + i * 5.3)
+		var pool := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2.ONE * rng.randf_range(1.9, 2.3)
+		pool.mesh = pm
+		pool.material_override = m
+		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pool.rotation.y = rng.randf_range(0, TAU)
+		root.add_child(pool)
 		Geo.seal(root)
 		var use := Interactable.create(root, Vector3(0, 0.15, 0), Vector3(1.3, 0.3, 1.3), "바닥 닦기", _scrub.bind(i))
 		use.press_sound = ""
 		use.set_meta("floor_y", store.to_global(Vector3(0, 0, 0)).y)
-		stains.append({"root": root, "mats": mats, "use": use, "gone": false})
+		stains.append({"root": root, "mat": m, "use": use, "gone": false})
 
 
 func _scrub(i: int) -> void:
@@ -1218,8 +1237,8 @@ func _stain_gone(i: int, animate: bool) -> void:
 		(st.root as Node3D).visible = false
 		return
 	var tw := (st.root as Node3D).create_tween().set_parallel(true)
-	for m: StandardMaterial3D in st.mats:
-		tw.tween_property(m, "albedo_color:a", 0.0, 1.2)
+	var mat: ShaderMaterial = st.mat
+	tw.tween_method(func(v: float) -> void: mat.set_shader_parameter("fade", v), 1.0, 0.0, 1.2)
 	tw.chain().tween_callback(func() -> void: (st.root as Node3D).visible = false)
 
 
@@ -1227,73 +1246,81 @@ func _clean() -> void:
 	if not Game.flag("b1_repaired"):
 		return
 	d.task(TASK_CLEAN)
-	await d.until(func() -> bool: return ntt.armed or ntt.active)
+	_stir()
+	await d.until(func() -> bool: return _after_you)
 	await _escape()
 
 
-## The last stain gone: the heap gets up while you are not looking at it (it waits if you are).
-func _wake_it() -> void:
-	if ntt.armed or ntt.active:
+## You are in the storage room with the mop: the heap gets up while you are not looking at it (it waits if you are), and
+## follows you about, STALK off.
+const STALK := 3.2
+
+func _stir() -> void:
+	await d.until(func() -> bool:
+		return _after_you or (Game.has_item("mop") and BagStore.in_room(hall.to_local(d.player.global_position)) and _out_of_sight()))
+	if ntt.active:
 		return
-	await d.wait(0.8)
-	if store.flicker:
-		Snd.play("flicker_zap", -14.0, 0.8)
-	Snd.play_at("bag_settle_2", hall.to_global(store.HEAP_AT + Vector3(0, 0.4, 0)), -6.0, 0.7, 5.0, 30.0)
-	await d.until(func() -> bool: return not ntt.is_seen(d.player.camera, false))
+	ntt.keep = STALK
+	await _get_up()
+	ntt.active = true
+
+
+func _out_of_sight() -> bool:
+	return not ntt.is_seen(d.player.camera) and ntt.distance() > 2.5
+
+
+## The heap on its feet, a step out from the wall.
+func _get_up() -> void:
 	ntt.place(store.HEAP_AT + Vector3(0, 0, -1.0), 0.0)
 	ntt.pose("stand")
 	Snd.play_at("bag_settle_2", hall.to_global(store.HEAP_AT + Vector3(0, 0.6, 0)), -1.0, 0.8, 5.0, 30.0)
 	await d.wait(0.35)
 	Snd.play_at("bag_settle_1", hall.to_global(store.HEAP_AT + Vector3(0, 1.0, -0.6)), -4.0, 0.7, 5.0, 30.0)
+
+
+## The last stain gone: it comes for you.
+func _wake_it() -> void:
+	if _after_you:
+		return
+	_after_you = true
+	await d.wait(0.8)
+	if store.flicker:
+		Snd.play("flicker_zap", -14.0, 0.8)
+	if not ntt.active:                                  # (still lying there: you never took your eyes off it)
+		await d.until(_out_of_sight)
+		await _get_up()
 	Snd.play("tension_rise", -10.0, 0.9)
-	ntt.armed = true
+	ntt.keep = 0.0
+	ntt.active = true
 	Game.set_checkpoint("ntt")
 
 
-## Out of the room with it after you: it stops at the door (Ntt halts when you are not in the room), and the door slams
-## on it and locks; it bangs on it from inside.
+## In the duct: it does not fit.
+func _in_the_vent() -> bool:
+	return hall.to_local(d.player.global_position).z > BaggageHall.Z1 + 0.1
+
+
+## Out of the room with it after you: it follows.
 func _escape() -> void:
 	d.task(TASK_ESCAPE)
 	await d.until(func() -> bool:
 		var q := hall.to_local(d.player.global_position)
-		return (ntt.active or ntt.armed) and q.x > BagStore.RX1 + 1.2 and BaggageHall.in_hall(d.player.global_position) \
-			and not BagStore.in_room(q))
-	_shut_on_it(true)
+		return ntt.active and q.x > BagStore.RX1 + 1.2 and BaggageHall.in_hall(d.player.global_position) and not BagStore.in_room(q))
 	d.task_done(TASK_ESCAPE)
-	await d.wait(1.0)
-	for k in 3:
-		Snd.play_at("door_heavy", (store.hall_door.root as Node3D).global_position + Vector3(0, 1.1, 0), 0.0, randf_range(0.7, 0.85), 6.0, 40.0)
-		d.terminal.rattle(store.hall_door)
-		await d.wait(randf_range(0.7, 1.1))
-	await d.wait(1.0)
-	_think("……문 밖으로는 나오지 않는다.", 3.0, true)
 
 
-func _shut_on_it(animate: bool) -> void:
-	ntt.active = false
-	ntt.armed = false
-	Game.set_flag("b1_ett_out")
-	if animate:
-		var door_at := hall.to_global(Vector3(BaggageHall.X0 - 1.4, 0, BagStore.DOOR_Z))
-		if ntt.global_position.distance_to(door_at) < 1.2:
-			ntt.global_position = hall.to_global(Vector3(BaggageHall.X0 - 2.6, 0, BagStore.DOOR_Z))
-		ArchiveRoom.set_open(store.hall_door, false)
-		Snd.play_at("door_slam", (store.hall_door.root as Node3D).global_position + Vector3(0, 1.0, 0), -1.0, 0.85, 6.0, 40.0)
-		await d.wait(0.3)
-		Snd.play_at("lock_click", (store.hall_door.root as Node3D).global_position + Vector3(0, 1.0, 0), -6.0, 0.9, 4.0)
-	else:
-		ntt.visible = false
-	_lock_store(true)
-	(store.hall_door.use as Interactable).callback = func() -> void:
-		d.terminal.rattle(store.hall_door)
-		_think("……열면 안 된다.", 2.4, true)
+## Seen out of the storage room for the first time.
+func _out_tick() -> void:
+	if not _out_thought and _after_you and ntt.active and ntt.seen and not BagStore.in_room(hall.to_local(ntt.global_position)):
+		_out_thought = true
+		_think("……밖으로 나왔다.", 2.6, true)
 
 
 func _storage_tick(dt: float) -> void:
 	if store == null:
 		return
 	var q := hall.to_local(d.player.global_position)
-	if not BagStore.in_room(q) or Game.flag("b1_ett_out"):
+	if not BagStore.in_room(q) or _after_you:
 		return
 	_in_room_t += dt
 	# the bags in the aisle creep toward the door, a step at a time, while nobody looks

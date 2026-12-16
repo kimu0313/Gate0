@@ -72,6 +72,7 @@ var lift_car: Dictionary      # Lift.car at the far end (4F); Terminal makes it 
 var side_doors: Array[Dictionary] = []          # every locked door (they rattle)
 var doors_by := {}            # plate -> door
 var office_panes: Array[MeshInstance3D] = []    # the maze's side of the office's big windows (Terminal.sec_inview)
+var janitor_closet: JanitorCloset   # the cleaning closet (청소도구함실) on V's west wall, the first door past the lift
 var power_room: PowerRoom     # behind E's 전력실 door: the lift's power panel
 var stair_gates: Array[Dictionary] = []         # the iron bar gate across the stairs at 4F (StairCore._gate)
 var stair_door: Dictionary                      # the stairs' side of the B1 door onto the baggage hall (StairCore.doorway; Terminal links it)
@@ -118,6 +119,7 @@ func build() -> void:
 	_build_walls()
 	ArchiveRoom.build(self)        # the records room behind the door farthest from the lift (E's end)
 	power_room = PowerRoom.build(self)   # the power room behind E's 전력실 door (the lift's power panel)
+	janitor_closet = JanitorCloset.build(self)   # the cleaning closet behind V's 청소도구함실 door
 	_build_entry()
 	_build_lift_end()
 	_build_office_side()
@@ -133,7 +135,7 @@ func contains(p: Vector3) -> bool:
 	var l := to_local(p)
 	if l.x > -37.8 - GROW and l.x < -9.4 + GROW and l.z > -30.0 and l.z < -2.2 and absf(l.y) < 6.0:
 		return true
-	if ArchiveRoom.contains_local(l) or PowerRoom.contains_local(l):
+	if ArchiveRoom.contains_local(l) or PowerRoom.contains_local(l) or JanitorCloset.contains_local(l):
 		return true
 	return StairCore.contains_hall(l)
 
@@ -190,7 +192,7 @@ func _build_walls() -> void:
 	_wall_x(-25.85, -35.0, -22.25, -1.0, [[-33.2, "207"]], cuts_n, big)
 	_wall_x(n.end.y, -35.0, w.position.x, 1.0, [[-27.2, "201"], [-30.6, "202"], [-33.4, "203"]])
 	# V: north a dead end, south the long run to the far doors
-	_wall_z(v.position.x, -29.7, -5.8, -1.0, [[-27.0, "방재센터"], [-18.0, "205"]])   # (the cleaning closet that stood behind it is gone — user, 2026-12-13: "청소도구함실 아예 없애줘")
+	_wall_z(v.position.x, -29.7, -5.8, -1.0, [[-27.0, "방재센터"], [-18.0, "205"], [JanitorCloset.DOOR_Z, "청소도구함실", true]])   # (JanitorCloset: gone for two days, back — user, 2026-12-15: "복도에 청소도구함 있던자리 문이랑 공간 다시 만들어줘")
 	_wall_z(-35.0, -29.7, -25.85, 1.0)
 	_wall_z(-35.0, n.end.y, -5.8, 1.0, [[-21.4, "204"], [-15.5, "미화원 대기실"], [-9.6, "탈의실"]])
 	# V's north end walled up again (the stairs moved to W's south end — user: "원래 위치는 그냥 벽으로 막아주고")
@@ -253,8 +255,8 @@ func _wall_x(z: float, x0: float, x1: float, side: float, doors := [], cuts := [
 ## "문마다 무슨실 무슨 실 설명이랑 팻말 되어있는거 다 삭제해줘"): `plate` is only its name in doors_by (the office plan
 ## labels it). No number on it either, nor in the plan (user, 2026-12-11: "문에 a하고 숫자 써있는거 없애줘"; 2026-12-12:
 ## "4층 문앞에도 a어쩌구 숫자 다 지워줘" — the A01–A30 numbering is gone altogether).
-## `flip`: hinged on the other jamb (the door turned round with its dressed face kept on the corridor; none uses it
-## since the cleaning closet went); door["open_deg"] then says which way it swings in.
+## `flip`: hinged on the other jamb (the door turned round with its dressed face kept on the corridor: the cleaning
+## closet's, which opens to the left as in the user's photo); door["open_deg"] then says which way it swings in.
 func _door(at: Vector3, rot: float, plate: String, t: float, flip := false) -> void:
 	var door := OfficeKit.steel_door(self, at, rot + (PI if flip else 0.0), t, -1.0 if flip else 1.0)
 	(door.use as Interactable).callback = func(): Terminal.current.rattle(door)

@@ -38,10 +38,12 @@ var _sub_grad: Gradient
 var _sub_time := 0.0
 var _sub_fade: Tween            # fade-out of the last line; a new line cancels it
 
-# what you say back on the radio: a short list of replies (choice_show), picked with the number keys
+# what you say back on the radio: a short list of replies (choice_show), a triangle in front of the one you are on
 signal choice_made(index: int)
 var _choice_root: VBoxContainer
-var _choice_rows: Array = []       # [{panel, key, text}]
+var _choice_rows: Array = []       # [{panel, mark, text}]
+var _choice_sel := 0               # the reply the triangle stands at
+var _choice_at := 0                # when they came up (ms): [E] answers only a moment later (choice_ready)
 var _choice_options: Array = []
 var _choice_live := false          # open and waiting for a key
 var _key_caps: Array = []      # [[keycap PanelContainer, action]] relabelled when keys are rebound
@@ -96,6 +98,7 @@ func _ready() -> void:
 	_build_subtitles(root)
 	_build_choice(root)
 	_build_reticle(root)
+	_build_stamina(root)
 	_build_warning(root)
 	_build_controls(root)
 	_build_items(root)
@@ -517,6 +520,57 @@ func _set_sub_bg(a: float) -> void:
 	_sub_grad.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, a), Color(0, 0, 0, a), Color(0, 0, 0, 0)])
 
 
+# =========================================================================================
+# the running bar
+# =========================================================================================
+const STAM_SIZE := Vector2(320, 7)
+var _stam: Control
+var _stam_k := 1.0                 # what it shows (0 .. 1)
+var _stam_full_t := 9.0            # seconds since it was full again
+
+
+## How much running is left (Player.stamina; user, 2026-12-15: "달리기 스테미나 있었으면 좋겠어"): a thin line low in the
+## middle that shrinks to its centre as you run. Only there while it is not full; red when little is left, and red and
+## breathing while you are winded (run right out: Player.winded).
+func _build_stamina(root: Control) -> void:
+	_stam = Control.new()
+	_stam.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_stam.offset_left = -STAM_SIZE.x * 0.5
+	_stam.offset_right = STAM_SIZE.x * 0.5
+	_stam.offset_top = -92.0
+	_stam.offset_bottom = -92.0 + STAM_SIZE.y
+	_stam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stam.modulate.a = 0.0
+	_stam.draw.connect(_draw_stamina)
+	root.add_child(_stam)
+
+
+func _draw_stamina() -> void:
+	var w := STAM_SIZE.x
+	var h := STAM_SIZE.y
+	_stam.draw_rect(Rect2(-2, -2, w + 4, h + 4), Color(0, 0, 0, 0.5))
+	_stam.draw_rect(Rect2(0, 0, w, h), Color(HUD_INK, 0.2))
+	var winded := player != null and player.winded
+	var ink := Color(HUD_INK, 0.9).lerp(Color(UiKit.ALERT, 0.95), smoothstep(0.34, 0.16, _stam_k))
+	if winded:
+		ink = Color(UiKit.ALERT, 0.6 + 0.35 * sin(Time.get_ticks_msec() * 0.009))
+	var fw := w * _stam_k
+	if fw > 0.5:
+		_stam.draw_rect(Rect2((w - fw) * 0.5, 0, fw, h), ink)
+
+
+func _update_stamina(delta: float) -> void:
+	if player == null:
+		return
+	var k := clampf(player.stamina / Player.STAMINA_MAX, 0.0, 1.0)
+	_stam_k = k
+	_stam_full_t = 0.0 if k < 0.995 else _stam_full_t + delta
+	var want := 1.0 if _stam_full_t < 0.6 and player.controls_enabled and not player.cutscene else 0.0
+	_stam.modulate.a = move_toward(_stam.modulate.a, want, delta * (6.0 if want > 0.5 else 2.0))
+	if _stam.modulate.a > 0.0:
+		_stam.queue_redraw()
+
+
 func _build_reticle(root: Control) -> void:
 	_reticle = Control.new()
 	_reticle.set_anchors_preset(Control.PRESET_CENTER)
@@ -701,6 +755,7 @@ func _process(delta: float) -> void:
 	_burst = move_toward(_burst, 0.0, delta * 1.8)
 	_reticle.queue_redraw()
 	_update_notes(delta)
+	_update_stamina(delta)
 	# DAY 1 diamond and its distance in the order panel; the notes stack starts under the order panel
 	_marker_t += delta
 	_marker.queue_redraw()
@@ -969,37 +1024,106 @@ func _build_choice(root: Control) -> void:
 	root.add_child(_choice_root)
 
 
-## Shows `options` (what you can say back) and waits: the number keys pick one (GameUI passes them to choice_pick),
+## The triangle in front of a reply: filled on the one you are on, a thin outline on the others.
+class ChoiceMark extends Control:
+	var on := false:
+		set(v):
+			on = v
+			queue_redraw()
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(16, 20)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var p := PackedVector2Array([Vector2(1, 1), Vector2(15, 10), Vector2(1, 19)])
+		if on:
+			draw_colored_polygon(p, Color("fbf9f4"))
+		else:
+			p.append(p[0])
+			draw_polyline(p, Color(HUD_INK, 0.42), 1.5, true)
+
+
+## Shows `options` (what you can say back) and waits: rows all of one size, a triangle in front of each, filled on the
+## one you are on (user, 2026-12-15: "앞에 삼각형 토글로 해줘 그리고 선택지의 크기는 둘다 같게"; numbers before). ↑ / ↓ or
+## the wheel moves it (choice_move), [E] or a click answers; the number keys still pick one at once (GameUI._input);
 ## then choice_made(index) fires. The rest of the controls stay yours while it is up.
-func choice_show(options: Array, caption := "무전 응답") -> void:
+func choice_show(options: Array, _caption := "무전 응답") -> void:
 	for c in _choice_root.get_children():
 		c.queue_free()
 	_choice_rows.clear()
 	_choice_options = options.duplicate()
-	# a row per reply: its number, small and dim, then the words (no chip, panel or key cap since 2026-12-11)
+	var list := VBoxContainer.new()                     # (its rows fill it: every one as wide as the longest)
+	list.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	list.add_theme_constant_override("separation", 8)
+	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_choice_root.add_child(list)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_choice_root.add_child(gap)
 	for i in options.size():
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size = Vector2(460, 54)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 20)
+		row.add_theme_constant_override("separation", 18)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var key := UiKit.label(str(i + 1), 19, Color(HUD_INK, 0.72), "sans", 400)
-		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_soft_shadow(key)
-		row.add_child(key)
+		panel.add_child(row)
+		var mark := ChoiceMark.new()
+		row.add_child(mark)
 		var text := UiKit.label(UiKit.keep_all(UiKit.t(str(options[i]))), 27, Color("dcd7ce"), "sans", 400)
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_soft_shadow(text)
 		row.add_child(text)
-		_choice_root.add_child(row)
-		_choice_rows.append({"panel": row, "key": key, "text": text})
-		row.modulate.a = 0.0
-		var tw := row.create_tween()
+		list.add_child(panel)
+		_choice_rows.append({"panel": panel, "mark": mark, "text": text})
+		panel.modulate.a = 0.0
+		var tw := panel.create_tween()
 		tw.tween_interval(0.12 * i)
-		tw.tween_property(row, "modulate:a", 1.0, 0.4)
+		tw.tween_property(panel, "modulate:a", 1.0, 0.4)
+	var keys := UiKit.key_hints([["↑↓", "고르기"], [Game.key_label("interact"), "대답하기"]], UiKit.MIN_TEXT, Color(HUD_INK, 0.62), false)
+	keys.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_choice_root.add_child(keys)
+	_choice_sel = 0
+	_choice_at = Time.get_ticks_msec()
+	_choice_look()
 	_choice_root.visible = true
 	_choice_root.modulate.a = 1.0
 	_choice_live = true
 	Snd.play("ui_click", -14.0, 1.3, "SFX")
+
+
+## The rows as the triangle stands: the same size all, only the triangle, the ink and the band behind tell them apart.
+func _choice_look() -> void:
+	for k in _choice_rows.size():
+		var r: Dictionary = _choice_rows[k]
+		var on := k == _choice_sel
+		(r.mark as ChoiceMark).on = on
+		(r.text as Label).add_theme_color_override("font_color", Color("fbf9f4") if on else Color(HUD_INK, 0.56))
+		var band := UiKit.boxm(Color(0, 0, 0, 0.5 if on else 0.24), Vector4(22, 8, 30, 8))
+		band.set_corner_radius_all(3)
+		(r.panel as PanelContainer).add_theme_stylebox_override("panel", band)
+
+
+## Moves the triangle `dir` replies on (round from the last to the first).
+func choice_move(dir: int) -> void:
+	if not _choice_live or _choice_rows.size() < 2:
+		return
+	_choice_sel = posmod(_choice_sel + dir, _choice_rows.size())
+	_choice_look()
+	Snd.play("ui_click", -18.0, 1.5, "SFX")
+
+
+## The reply the triangle stands at.
+func choice_selected() -> int:
+	return _choice_sel
+
+
+## Whether [E] / a click may answer yet: not in the first moment, when it was meant for something else.
+func choice_ready() -> bool:
+	return _choice_live and Time.get_ticks_msec() - _choice_at > 400
 
 
 func choice_open() -> bool:
@@ -1017,12 +1141,11 @@ func choice_pick(i: int) -> void:
 		return
 	_choice_live = false
 	Snd.play("ui_click", -10.0, 1.0, "SFX")
+	_choice_sel = i
+	_choice_look()
 	for k in _choice_rows.size():
 		var r: Dictionary = _choice_rows[k]
-		if k == i:
-			(r.text as Label).add_theme_color_override("font_color", Color("fbf9f4"))
-			(r.key as Label).add_theme_color_override("font_color", Color("fbf9f4"))
-		else:
+		if k != i:
 			(r.panel as Control).create_tween().tween_property(r.panel, "modulate:a", 0.3, 0.15)
 	var tw := _choice_root.create_tween()
 	tw.tween_interval(0.55)

@@ -584,7 +584,7 @@ const GATE_OPEN_STOP := 4.6                   # s into it, the clunk
 ## the gate swings open away from you, out over the stairs (100°: swung onto the landing it would shove whoever stands
 ## in front of it). Its frame stays solid either side, the open leaf too; the way through is clear. [E] on it does
 ## nothing more.
-static func unlock_gate(d: Dictionary) -> void:
+static func unlock_gate(d: Dictionary, at_once := false) -> void:
 	if d.open:
 		return
 	d.open = true
@@ -595,6 +595,14 @@ static func unlock_gate(d: Dictionary) -> void:
 	use.enabled = false
 	use.collision_layer = 0
 	var shackle: Node3D = d.shackle
+	if at_once:                                       # (a game taken up again past it: as it was left)
+		(d.chain as Node3D).visible = false
+		lock.reparent(g)
+		lock.position = Vector3(lock.position.x, 0.03, lock.position.z + 0.18)
+		lock.rotation = Vector3(-PI / 2, 0.9, 0.3)
+		_gate_gone(d)
+		leaf.rotation.y = deg_to_rad(100.0)
+		return
 	var up := shackle.create_tween()
 	up.tween_property(shackle, "position:y", shackle.position.y + 0.022, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var tw := leaf.create_tween()
@@ -610,18 +618,34 @@ static func unlock_gate(d: Dictionary) -> void:
 		fall.parallel().tween_property(lock, "rotation", Vector3(-PI / 2, 0.9, 0.3), 0.32))
 	tw.tween_interval(0.6)
 	tw.tween_callback(func():
-		var span: Vector2 = d.span
-		var gate: Vector2 = d.gate
-		var h: float = d.h
-		(d.block as StaticBody3D).collision_layer = 0
-		Geo.blocker(g, Vector3((span.x + gate.x) * 0.5, h * 0.5, 0), Vector3(gate.x - span.x, h, 0.08))
-		Geo.blocker(g, Vector3((gate.y + span.y) * 0.5, h * 0.5, 0), Vector3(span.y - gate.y, h, 0.08))
-		Geo.blocker(leaf, Vector3(GATE_W * 0.5, 1.1, 0), Vector3(GATE_W, 2.2, 0.05))
+		_gate_gone(d)
 		Snd.play_at(GATE_OPEN, leaf.global_position + Vector3(0, 1.1, 0), GATE_OPEN_DB, 1.0, 6.0))
 	# (the user's creak, 2026-12-13: "철창이 열릴때 … 이 소리가 나게" — it creaks from 0.7 s, loudest 2–4 s, and ends on a
 	# clunk at 4.6 s: the leaf sets off with the creak and comes up against its stop on the clunk, eased in and out)
 	tw.tween_interval(GATE_OPEN_START)
 	tw.tween_property(leaf, "rotation:y", deg_to_rad(100.0), GATE_OPEN_STOP - GATE_OPEN_START).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## What still stands in the way at gate `d` once it is open (boxes in its frame's space): the bars either side of its
+## opening, and the leaf against its stop.
+static func open_gate_boxes(d: Dictionary) -> Array[AABB]:
+	var span: Vector2 = d.span
+	var gate: Vector2 = d.gate
+	var h: float = d.h
+	var leaf := Transform3D(Basis(Vector3.UP, deg_to_rad(100.0)), (d.leaf as Node3D).position) * AABB(Vector3(0, 0, -0.03), Vector3(GATE_W, 2.2, 0.06))
+	return [AABB(Vector3(span.x, 0, -0.04), Vector3(gate.x - span.x, h, 0.08)), AABB(Vector3(gate.y, 0, -0.04), Vector3(span.y - gate.y, h, 0.08)), leaf]
+
+
+## The gate no longer bars the way: the bars either side of its opening still do, and its leaf where it swings.
+static func _gate_gone(d: Dictionary) -> void:
+	var g: Node3D = d.frame
+	var span: Vector2 = d.span
+	var gate: Vector2 = d.gate
+	var h: float = d.h
+	(d.block as StaticBody3D).collision_layer = 0
+	Geo.blocker(g, Vector3((span.x + gate.x) * 0.5, h * 0.5, 0), Vector3(gate.x - span.x, h, 0.08))
+	Geo.blocker(g, Vector3((gate.y + span.y) * 0.5, h * 0.5, 0), Vector3(span.y - gate.y, h, 0.08))
+	Geo.blocker(d.leaf, Vector3(GATE_W * 0.5, 1.1, 0), Vector3(GATE_W, 2.2, 0.05))
 
 
 static func _lamp(root: Node3D, zone: LightZone, at: Vector3, rot: float, lit: bool) -> void:

@@ -132,17 +132,21 @@ func _lit_mask() -> int:
 
 ## The same for anything that goes about with you.
 static func room_mask(player: Player) -> int:
-	var t := player.terminal
-	if not is_instance_valid(t) or not (t.get_script() == Terminal):   # (none, or the level bake has stripped its script)
+	return mask_at(player.terminal, player.global_position + Vector3(0, 0.9, 0))
+
+
+## The render layer the lights reach at `p` (global).
+static func mask_at(where: Node3D, p: Vector3) -> int:
+	if not is_instance_valid(where) or not (where.get_script() == Terminal):   # (none, or the level bake has stripped its script)
 		return 1
-	var p := player.global_position + Vector3(0, 0.9, 0)
+	var t := where as Terminal
 	if t.lift:
 		for i in t.lift.cars.size():
-			if t.lift.is_inside(i):
+			if t.lift.holds(i, p):
 				return Geo.VIS_SEALED
 	if t.service_hall:
 		var l := t.service_hall.to_local(p)
-		if ArchiveRoom.contains_local(l) or PowerRoom.contains_local(l):
+		if ArchiveRoom.contains_local(l) or PowerRoom.contains_local(l) or JanitorCloset.contains_local(l):
 			return Geo.VIS_SEALED
 	var q := t.to_local(p)
 	if absf(q.y - 1.0) < 3.0:

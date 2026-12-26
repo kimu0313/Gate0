@@ -1,6 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cd6vrlyvxvyx7"]
 
-[ext_resource type="Script" path="res://scripts/game_world.gd" id="1"]
+[ext_resource type="Script" uid="uid://claj0pnjdltih" path="res://scripts/game_world.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/debug/fps_monitor.gd" id="2_fps"]
 
-[node name="Game" type="Node3D"]
+[node name="Game" type="Node3D" unique_id=343035726]
 script = ExtResource("1")
+
+[node name="FpsMonitor" type="Node" parent="."]
+script = ExtResource("2_fps")

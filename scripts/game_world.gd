@@ -31,7 +31,7 @@ func _ready() -> void:
 	for tool in [["--level-shots", "level_shots"], ["--level-plan", "level_plan"],
 			["--office", "lounge_walk"], ["--maze", "lounge_walk"], ["--b1", "lounge_walk"], ["--arrivals", "lounge_walk"],
 			["--office-plan", "office_plan"], ["--b1-plan", "b1_plan"], ["--guide-shots", "guide_shots"], ["--bake-level", "level_bake"],
-			["--walk-shots", "walk_shots"]]:
+			["--walk-shots", "walk_shots"], ["--trailer", "trailer"]]:
 		if OS.get_cmdline_user_args().has(tool[0]):
 			_debug_tool(tool[1], true)
 			return

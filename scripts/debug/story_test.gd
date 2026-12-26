@@ -24,6 +24,7 @@ const SPEED := 5.0
 var world: Node3D
 var _mode := ""
 var _shots := ""                 # `--shots <dir>` (windowed): a screenshot at each beat
+var _no_ui := false              # `--no-ui`: those shots without the HUD, subtitles or papers (a beat that is only UI is skipped)
 var _d: StoryDirector
 var _p: Player
 var _tree: SceneTree          # kept: the test outlives its scene by a frame when the part ends in a scene change
@@ -43,6 +44,7 @@ func _ready() -> void:
 	if si >= 0 and si + 1 < args.size() and DisplayServer.get_name() != "headless":
 		_shots = args[si + 1]
 		DirAccess.make_dir_recursive_absolute(_shots)
+		_no_ui = args.has("--no-ui")
 	_tree.create_timer(1500.0, true, false, true).timeout.connect(func(): _end(1, "timeout at objective '%s'" % _d.objective_text))
 	_log("start chapter=%s checkpoint=%s mode=%s" % [Game.chapter, Game.checkpoint, _mode])
 	await _tree.process_frame
@@ -66,8 +68,20 @@ func _shot(name_text: String, settle := 0.6) -> void:
 	if _shots == "":
 		return
 	await _tree.create_timer(settle).timeout
+	var hidden: Array[CanvasLayer] = []
+	if _no_ui:
+		if _d.ui.modal != "" or name_text == "49_letter":
+			_log("shot %s skipped (only UI)" % name_text)
+			return
+		for c: Node in _d.ui.get_children():
+			# (the picture's own finish and the fade to black stay)
+			if c is CanvasLayer and not c is PostFx and c != _d.ui._fade_layer and (c as CanvasLayer).visible:
+				hidden.append(c as CanvasLayer)
+				(c as CanvasLayer).visible = false
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
+	for layer: CanvasLayer in hidden:
+		layer.visible = true
 	img.save_png("%s/%s.png" % [_shots, name_text])
 	_log("shot " + name_text)
 
@@ -927,11 +941,19 @@ func _ett_comes(part: Wake) -> bool:
 	z.caught.connect(func() -> void: _end(2, "caught on the way down, walking without a stop"))
 	_roars = 0
 	var was := [false]
-	_tree.process_frame.connect(func() -> void:
-		if is_instance_valid(z):
-			if z._voice.playing and not was[0]:
+	# a weak ref, and cut loose as it leaves the tree: once the part switches to B1 the zombie is freed, and a lambda
+	# still holding it on process_frame logged "Lambda capture … was freed" every frame from then on
+	var zr: WeakRef = weakref(z)
+	var count_roars := func() -> void:
+		var zz: Zombie = zr.get_ref()
+		if zz:
+			if zz._voice.playing and not was[0]:
 				_roars += 1
-			was[0] = z._voice.playing)
+			was[0] = zz._voice.playing
+	_tree.process_frame.connect(count_roars)
+	z.tree_exiting.connect(func() -> void:
+		if _tree.process_frame.is_connected(count_roars):
+			_tree.process_frame.disconnect(count_roars), CONNECT_ONE_SHOT)
 	_p.look_at_point(z.global_position + Vector3(0, 1.2, 0), 0.3)
 	t0 = Time.get_ticks_msec()
 	while not z.active and Time.get_ticks_msec() - t0 < 4000:

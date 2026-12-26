@@ -305,6 +305,7 @@ func _ready() -> void:
 	# ---- the power room (PowerRoom): its door opens, and the lift panel's handle gives the lift its power back
 	var pr := hall.power_room
 	pr.set_on(false, true)
+	pr.can_throw = Callable()        # (the room's own handle, not the story's wait for the kit: the story test covers that)
 	lift.set_powered(false)
 	p.teleport(Transform3D(Basis(), hall.to_global(Vector3(-11.15, 0.05, -14.6))))
 	await _settle()

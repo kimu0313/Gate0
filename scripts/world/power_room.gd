@@ -18,9 +18,13 @@ extends Node3D
 ## The lift panel: on by default (the handle up, 운전 lit, its display RUN, the cabinets humming); a story turns it off
 ## (set_on(false)) and [E] 승강기 전원 올리기 on the handle throws it back up — switched_on, which the Terminal passes to
 ## the lift (Lift.set_powered).
+## A story may hold the handle back (`can_throw`: () -> bool): [E] on it then does nothing but emit `refused`, and the
+## story says why (Shift1: not before the handover is done and you hold the file, the radio, the flashlight and the
+## guidelines).
 
 signal door_opened                # its door opened (first or any time)
 signal switched_on                # the lift panel's handle thrown up
+signal refused                    # [E] on the handle while `can_throw` holds it back (it stays down)
 
 const ROOM := Rect2(-9.85 + ServiceHall.GROW, -20.7, 6.8, 9.4)   # x, z: east of E's east wall (its corridor face WALL_X)
 const HT := 3.9
@@ -37,6 +41,7 @@ const ON_ANGLE := 0.5                          # the handle: up (on) / down (off
 const OFF_ANGLE := PI - 0.5
 
 var on := true
+var can_throw := Callable()       # () -> bool, the story's own condition for throwing the handle (unset: always)
 var door: Dictionary
 var lever_use: Interactable
 var _lever: Node3D
@@ -97,6 +102,9 @@ func set_on(value: bool, quiet := false) -> void:
 
 func _throw() -> void:
 	if on:
+		return
+	if can_throw.is_valid() and not can_throw.call():
+		refused.emit()
 		return
 	var at := _lever.global_position
 	Snd.play_at("switch_heavy", at, -4.0, 0.95, 4.0)

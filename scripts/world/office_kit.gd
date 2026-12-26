@@ -1073,6 +1073,7 @@ static func ceiling_fan(parent: Node3D, pos: Vector3, ceiling_y: float, brass :=
 	Geo.cyl(h, Vector3(0, -(drop - 0.12) * 0.5 - 0.05, 0), 0.012, drop - 0.12, white if brass else Mats.get_mat("metal"))
 	var rotor := Node3D.new()
 	h.add_child(rotor)
+	rotor.set_meta("spins", true)
 	rotor.position.y = -drop
 	Geo.cyl(rotor, Vector3.ZERO, 0.11, 0.12, white)
 	Geo.cyl(rotor, Vector3(0, -0.085, 0), 0.06, 0.05, white)

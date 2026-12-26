@@ -231,6 +231,9 @@ func _shift1() -> void:
 		_end(1, "you cannot run in the corridors ([SHIFT] should work there)")
 		return
 	await _shot("50d_power_todo", 0.0)
+	# nothing gets under way out of turn: before the handover the power room's lift handle stays down
+	if not await _handle_refused(hall.power_room, "talk"):
+		return
 	# north up the last run, east along the north arm's windows, south down the west corridor to the office's door
 	var ez := Terminal.SEC_ENTRY_Z
 	await _walk([hall.to_global(Vector3(-36.1, 0.05, -24.75)), hall.to_global(Vector3(-23.65, 0.05, -24.75)),
@@ -408,6 +411,9 @@ func _shift1() -> void:
 		return
 	_log("flashlight found; to-do: %s" % [_tl(hud)])
 	await _shot("52g_light_on", 0.0)
+	# the file, the radio and the flashlight in hand, the guidelines not yet: the handle still stays down
+	if not await _handle_refused(hall.power_room, "guide"):
+		return
 	_p.toggle_flashlight(0)
 	# out of the office and back in: he has gone to rest, asleep on the night-duty room's bed, and only snores
 	await _wait(0.4)
@@ -927,11 +933,14 @@ func _ett_comes(part: Wake) -> bool:
 	z.caught.connect(func() -> void: _end(2, "caught on the way down, walking without a stop"))
 	_roars = 0
 	var was := [false]
+	# (through a weak reference: a lambda holding the zombie itself errors on every frame once it is freed at B1's door)
+	var zr: WeakRef = weakref(z)
 	_tree.process_frame.connect(func() -> void:
-		if is_instance_valid(z):
-			if z._voice.playing and not was[0]:
+		var zz: Zombie = zr.get_ref()
+		if zz:
+			if zz._voice.playing and not was[0]:
 				_roars += 1
-			was[0] = z._voice.playing)
+			was[0] = zz._voice.playing)
 	_p.look_at_point(z.global_position + Vector3(0, 1.2, 0), 0.3)
 	t0 = Time.get_ticks_msec()
 	while not z.active and Time.get_ticks_msec() - t0 < 4000:
@@ -1090,6 +1099,28 @@ func _ett_caught(part: Wake) -> void:
 ## From the checkpoint before the ride (`--chapter shift1 --checkpoint lift`): `lift` rides, escapes and passes out;
 ## `liftfail` rides and lets the minute run out (at 6x) — the car falls and the game starts again at the lift, which
 ## the reloaded scene (this test again) checks.
+## The power room's lift handle tried too soon (straight through its [E] callback: the bot is not in the power room
+## yet): it stays down, the lift stays dead, and you think Shift1.READY_THOUGHT[key].
+func _handle_refused(power: PowerRoom, key: String) -> bool:
+	var got: Array[String] = []
+	var on_self := func(kind: String, text: String, _dur: float):
+		if kind == "self":
+			got.append(text)
+	Events.subtitle.connect(on_self)
+	power.lever_use.callback.call()
+	await _wait(0.6)
+	Events.subtitle.disconnect(on_self)
+	var t: Terminal = world.terminal
+	if power.on or t.lift.powered or (_d.part as Shift1).lift_powered:
+		_end(1, "the lift handle went up with '%s' still to do" % key)
+		return false
+	if got.size() != 1 or got[0] != Shift1.READY_THOUGHT[key]:
+		_end(1, "the lift handle tried with '%s' still to do should think '%s' (got %s)" % [key, Shift1.READY_THOUGHT[key], got])
+		return false
+	_log("the lift handle stays down with '%s' still to do: %s" % [key, got[0]])
+	return true
+
+
 func _shift1_lift() -> void:
 	var part := _d.part as Shift1
 	var t: Terminal = world.terminal

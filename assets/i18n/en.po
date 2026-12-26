@@ -5946,3 +5946,15 @@ msgstr "That is not a person."
 
 msgid "……밖으로 나왔다."
 msgstr "……It's out."
+
+msgid "먼저 관리자에게 인수인계부터 받아야겠다."
+msgstr "I should get the handover from the manager first."
+
+msgid "손전등부터 챙겨야겠다."
+msgstr "I should get the flashlight first."
+
+msgid "자료실에서 지침서부터 챙겨야겠다."
+msgstr "I should get the guidelines from the records room first."
+
+msgid "손전등이랑 지침서부터 챙겨야겠다."
+msgstr "I should get the flashlight and the guidelines first."

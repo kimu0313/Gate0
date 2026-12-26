@@ -49,6 +49,17 @@ const LIFT_THOUGHT := ["엘리베이터 전력이 꺼진 듯 하다.", "전력�
 const TASK_POWER_FIND := "전력실 찾기"
 const TASK_POWER_ON := "엘리베이터 전력 작동 시키기"
 const POWER_THOUGHT := "전력이 불안정한 것 같다."     # thought when the lift's panel comes on in sparks
+## Nothing gets under way out of turn (user, 2026-12-26: "순서대로 게임을 진행하지 않아도 게임이 진행되는 문제 …
+## 관리자랑 대화하고, 손전등, 무전기, 서류, 파일을 플레이어가 다 획득해야 다른 일을 할 수 있어"): the power room's lift
+## handle — the only way on, to the lift and the next part — stays down until the handover is over and you hold the
+## file and the radio he gives you, the flashlight and the guidelines (PowerRoom.can_throw, _ready_for_work). Tried
+## before that, you think what is still to be done (READY_THOUGHT; the wording is mine) and leave it.
+const READY_THOUGHT := {
+	"talk": "먼저 관리자에게 인수인계부터 받아야겠다.",
+	"light": "손전등부터 챙겨야겠다.",
+	"guide": "자료실에서 지침서부터 챙겨야겠다.",
+	"both": "손전등이랑 지침서부터 챙겨야겠다.",
+}
 ## The breakdown (user: "엘리베이터 타고 3초정도 지나면 … 1분안에 비상탈출장치의 잠금을 풀고 안에 있는 레버를 당겨야해").
 const RIDE_BREAK := 3.0
 ## Under the whole first part, from the first picture until the lift breaks down (user, 2026-12-13: "엘베 망가지기 전
@@ -102,6 +113,7 @@ var power_found := false          # the power room's door opened
 var lift_powered := false         # its lift panel thrown back on
 var _power_tasks := false         # the two power lines have been put on the to-do list
 var _thought_at := -100000
+var _ready_thought_at := -100000  # the last "not yet" thought at the lift handle (_power_refused)
 var riding := false               # in the lift, its doors shut, on the way down
 var emergency := false            # broken down: the minute to pull the escape lever is running
 var emergency_t := 0.0
@@ -130,6 +142,13 @@ func setup() -> void:
 	hall.zone.set_on(true, true)
 	d.set_clock(21 * 60 + 52)
 	_build_door()
+	# the checkpoint is set as the car starts down, so you hold the kit by then (the lift handle waits for it); started
+	# there directly (`--checkpoint lift`), or from a save made before it waited, you have it all the same
+	if cp and _not_ready() != "":
+		Game.set_flag("handover")
+		for id: String in ["file", "radio", "flashlight", "guide", "camera"]:
+			if not Game.has_item(id):
+				Game.add_item(id)
 	if cp and Game.flag("handover"):
 		_put_to_bed()                                    # (he had gone to rest)
 	else:
@@ -171,6 +190,8 @@ func setup() -> void:
 	power_found = cp
 	lift_powered = cp
 	power.set_on(cp, true)
+	power.can_throw = func(): return _not_ready() == ""
+	power.refused.connect(_power_refused)
 	power.door_opened.connect(_power_room_opened)
 	power.switched_on.connect(_power_switched_on)
 	t.lift.set_powered(cp)
@@ -701,6 +722,35 @@ func _power_room_opened() -> void:
 	power_found = true
 	Game.set_flag("power_found")
 	d.task_done(TASK_POWER_FIND)
+
+
+## What is still to be done before the work can start (READY_THOUGHT's key), "" when you have it all: the handover
+## heard with the file and the radio in hand, then the flashlight and the guidelines.
+func _not_ready() -> String:
+	if not Game.flag("handover") or not Game.has_item("file") or not Game.has_item("radio"):
+		return "talk"
+	var light := Game.has_item("flashlight")
+	var guide := Game.has_item("guide")
+	if not light and not guide:
+		return "both"
+	if not light:
+		return "light"
+	if not guide:
+		return "guide"
+	return ""
+
+
+## [E] on the lift handle too soon (PowerRoom.refused): you think what is still to be done, a subtitle of your own;
+## not more often than every 3.5 s.
+func _power_refused() -> void:
+	var key := _not_ready()
+	if key == "":
+		return
+	var now := Time.get_ticks_msec()
+	if now - _ready_thought_at < 3500:
+		return
+	_ready_thought_at = now
+	Events.subtitle.emit("self", READY_THOUGHT[key], 3.0)
 
 
 func _power_switched_on() -> void:

@@ -114,7 +114,11 @@ func _ready() -> void:
 	head.add_child(camera)
 	camera.current = true
 	camera.near = 0.05
-	camera.far = 600.0
+	# 70 m: further than any sightline inside one space (the arrivals floors' ~57 m diagonal, B1's ~45 m), short of
+	# the next space (4F, B1 and the arrivals floors are built ~90 m and more apart, and nothing culls what stands
+	# behind a wall): at 600 m B1 drew the 4th floor and the arrivals floors behind its walls — 80–90 % of its draw
+	# calls — and the corridors drew B1 (2026-12-26, `--perf-probe --variants`)
+	camera.far = 70.0
 	camera.cull_mask &= ~Geo.VIS_LENS             # (what only a lens sees: Geo.VIS_LENS)
 	camera.fov = Game.settings.fov
 	flashlight = SpotLight3D.new()
